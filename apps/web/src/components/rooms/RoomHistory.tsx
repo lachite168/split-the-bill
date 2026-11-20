@@ -13,7 +13,6 @@ import {
 import {
   ArchiveOutlined,
   ArrowForwardRounded,
-  HistoryRounded,
   MeetingRoomOutlined,
   ReceiptLongOutlined,
 } from '@mui/icons-material';
@@ -71,12 +70,9 @@ export default function RoomHistory() {
           mb: 2.25,
         }}
       >
-        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-          <HistoryRounded color="primary" />
-          <Typography component="h2" variant="h5" id="room-history-title">
-            開いた部屋
-          </Typography>
-        </Stack>
+        <Typography component="h2" variant="h5" id="room-history-title">
+          開いた部屋
+        </Typography>
         <FormControlLabel
           control={
             <Switch
@@ -90,49 +86,48 @@ export default function RoomHistory() {
         />
       </Stack>
       {visible.length > 0 ? (
-        <Box className="room-grid">
-          {visible.map(({ room, lastOpened }) => (
-            <Card
-              key={room.id}
-              component={RouterLink}
-              to={`/rooms/${room.id}`}
-              className="history-card"
-            >
-              <Box className="section-icon">
-                {room.archived_at ? (
-                  <ArchiveOutlined />
-                ) : (
-                  <ReceiptLongOutlined />
-                )}
-              </Box>
-              <Box sx={{ minWidth: 0, flex: 1 }}>
-                <Stack
-                  direction="row"
-                  sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}
-                >
-                  <Typography
-                    component="h3"
-                    variant="subtitle1"
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
-                    {room.name}
-                  </Typography>
-                  {room.archived_at && (
-                    <Chip size="small" label="アーカイブ済み" />
-                  )}
-                </Stack>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ overflowWrap: 'anywhere' }}
-                >
-                  {room.id} ・ {dateTime(lastOpened)}
-                </Typography>
-              </Box>
-              <ArrowForwardRounded fontSize="small" color="action" />
-            </Card>
-          ))}
-        </Box>
+        <Card>
+          <Box component="ul" className="history-list">
+            {visible.map(({ room, lastOpened }) => (
+              <li key={room.id}>
+                <RouterLink to={`/rooms/${room.id}`} className="history-row">
+                  <Box className="section-icon">
+                    {room.archived_at ? (
+                      <ArchiveOutlined />
+                    ) : (
+                      <ReceiptLongOutlined />
+                    )}
+                  </Box>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Stack
+                      direction="row"
+                      sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}
+                    >
+                      <Typography
+                        component="h3"
+                        variant="subtitle1"
+                        sx={{ overflowWrap: 'anywhere' }}
+                      >
+                        {room.name}
+                      </Typography>
+                      {room.archived_at && (
+                        <Chip size="small" label="アーカイブ済み" />
+                      )}
+                    </Stack>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      {room.id} ・ {dateTime(lastOpened)}
+                    </Typography>
+                  </Box>
+                  <ArrowForwardRounded fontSize="small" color="action" />
+                </RouterLink>
+              </li>
+            ))}
+          </Box>
+        </Card>
       ) : (
         <Card className="empty-state">
           <Box className="section-icon">

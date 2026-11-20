@@ -10,12 +10,9 @@ import {
   Typography,
 } from '@mui/material';
 import {
-  AddRounded,
   ArchiveOutlined,
   LinkRounded,
-  PaymentsOutlined,
   ReceiptLongOutlined,
-  ReplayRounded,
   SettingsOutlined,
   SwapHorizRounded,
 } from '@mui/icons-material';
@@ -29,7 +26,13 @@ import RoomStats from './RoomStats';
 import RoomSettings from './RoomSettings';
 import type { DialogState } from './RoomDialogs';
 
-type Screen = 'records' | 'settlement' | 'settings';
+const screens = [
+  { key: 'records', label: '記録', icon: <ReceiptLongOutlined /> },
+  { key: 'settlement', label: '精算', icon: <SwapHorizRounded /> },
+  { key: 'settings', label: '設定', icon: <SettingsOutlined /> },
+] as const;
+
+type Screen = (typeof screens)[number]['key'];
 
 export default function RoomDashboard({
   view,
@@ -41,54 +44,87 @@ export default function RoomDashboard({
   refreshError: Error | null;
 }) {
   const [screen, setScreen] = useState<Screen>('records');
-  const archived = Boolean(view.room.archived_at);
-  const startRecord = (kind: 'expense' | 'refund' | 'settlement') =>
-    setDialog({ type: 'record', target: { type: 'new', kind } });
+  const archivedAt = view.room.archived_at;
+  const panels = {
+    records: (
+      <div className="room-columns">
+        <RecordsPanel
+          view={view}
+          onOpen={(record) => setDialog({ type: 'record-detail', record })}
+          onAdd={(kind) =>
+            setDialog({ type: 'record', target: { type: 'new', kind } })
+          }
+        />
+        <Balances view={view} />
+      </div>
+    ),
+    settlement: (
+      <div className="room-columns">
+        <SettlementPanel
+          view={view}
+          onAdd={(transfer) =>
+            setDialog({
+              type: 'record',
+              target: { type: 'new', kind: 'settlement', transfer },
+            })
+          }
+        />
+        <Balances view={view} />
+      </div>
+    ),
+    settings: (
+      <RoomSettings
+        view={view}
+        editSettings={() => setDialog({ type: 'settings' })}
+        editMember={(member) => setDialog({ type: 'member', member })}
+        archive={() => setDialog({ type: 'archive' })}
+      />
+    ),
+  };
 
   return (
-    <Stack spacing={2.5}>
-      <BackLink />
-      <Stack className="room-heading" direction="row">
-        <Box sx={{ minWidth: 0 }}>
-          <Stack
-            direction="row"
-            sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}
-          >
-            <Typography
-              component="h1"
-              variant="h3"
-              sx={{ overflowWrap: 'anywhere' }}
+    <Stack spacing={{ xs: 2, sm: 3 }}>
+      <Box>
+        <BackLink />
+        <div className="room-heading">
+          <div>
+            <Stack
+              direction="row"
+              sx={{ gap: 1, alignItems: 'center', flexWrap: 'wrap' }}
             >
-              {view.room.name}
+              <Typography component="h1" variant="h3">
+                {view.room.name}
+              </Typography>
+              {archivedAt && (
+                <Chip
+                  size="small"
+                  icon={<ArchiveOutlined />}
+                  label="アーカイブ済み"
+                />
+              )}
+            </Stack>
+            <Typography
+              color="text.secondary"
+              variant="body2"
+              sx={{ mt: 0.75, overflowWrap: 'anywhere' }}
+            >
+              部屋ID <span className="room-id">{view.room.id}</span>
             </Typography>
-            {archived && (
-              <Chip
-                size="small"
-                icon={<ArchiveOutlined />}
-                label="アーカイブ済み"
-              />
-            )}
-          </Stack>
-          <Typography
-            color="text.secondary"
-            variant="body2"
-            sx={{ mt: 0.75, overflowWrap: 'anywhere' }}
+          </div>
+          <Button
+            variant="outlined"
+            startIcon={<LinkRounded />}
+            onClick={() => setDialog({ type: 'share' })}
           >
-            部屋ID　{view.room.id}
-          </Typography>
-        </Box>
-        <Button
-          variant="outlined"
-          startIcon={<LinkRounded />}
-          onClick={() => setDialog({ type: 'share' })}
-        >
-          共有リンク
-        </Button>
-      </Stack>
+            共有リンク
+          </Button>
+        </div>
+      </Box>
 
-      {archived && (
+      {archivedAt && (
         <Alert
           severity="info"
+          className="archive-notice"
           action={
             <Button
               color="inherit"
@@ -98,8 +134,14 @@ export default function RoomDashboard({
             </Button>
           }
         >
-          アーカイブ日時　
-          {view.room.archived_at && dateTime(view.room.archived_at)}
+          閲覧専用です。編集するにはアーカイブを解除してください。
+          <Typography
+            component="span"
+            variant="caption"
+            sx={{ display: 'block' }}
+          >
+            アーカイブ日時 {dateTime(archivedAt)}
+          </Typography>
         </Alert>
       )}
       {refreshError !== null && (
@@ -107,108 +149,37 @@ export default function RoomDashboard({
       )}
 
       <RoomStats view={view} />
-      <Box className="room-tabs">
-        <Tabs
-          value={screen}
-          onChange={(_event, value: Screen) => setScreen(value)}
-          aria-label="部屋のメニュー"
-          variant="scrollable"
-          scrollButtons={false}
-        >
-          <Tab
-            id="records-tab"
-            aria-controls="room-tab-panel"
-            value="records"
-            label="記録"
-            icon={<ReceiptLongOutlined />}
-            iconPosition="start"
-          />
-          <Tab
-            id="settlement-tab"
-            aria-controls="room-tab-panel"
-            value="settlement"
-            label="精算"
-            icon={<SwapHorizRounded />}
-            iconPosition="start"
-          />
-          <Tab
-            id="settings-tab"
-            aria-controls="room-tab-panel"
-            value="settings"
-            label="設定"
-            icon={<SettingsOutlined />}
-            iconPosition="start"
-          />
-        </Tabs>
-      </Box>
-
-      <Box
-        id="room-tab-panel"
-        role="tabpanel"
-        aria-labelledby={`${screen}-tab`}
+      <Tabs
+        className="room-tabs"
+        value={screen}
+        onChange={(_event, value: Screen) => setScreen(value)}
+        aria-label="部屋のメニュー"
+        variant="fullWidth"
       >
-        {screen === 'records' && (
-          <Stack spacing={2}>
-            {!archived && (
-              <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap' }}>
-                <Button
-                  variant="contained"
-                  startIcon={<AddRounded />}
-                  onClick={() => startRecord('expense')}
-                >
-                  支出を追加
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<ReplayRounded />}
-                  onClick={() => startRecord('refund')}
-                >
-                  返金を追加
-                </Button>
-                <Button
-                  variant="outlined"
-                  startIcon={<PaymentsOutlined />}
-                  onClick={() => startRecord('settlement')}
-                >
-                  精算を記録
-                </Button>
-              </Stack>
-            )}
-            <Box className="room-columns">
-              <RecordsPanel
-                view={view}
-                onOpen={(record) =>
-                  setDialog({ type: 'record-detail', record })
-                }
-                onAdd={() => startRecord('expense')}
-              />
-              <Balances view={view} />
-            </Box>
-          </Stack>
-        )}
-        {screen === 'settlement' && (
-          <Box className="room-columns">
-            <SettlementPanel
-              view={view}
-              onAdd={(transfer) =>
-                setDialog({
-                  type: 'record',
-                  target: { type: 'new', kind: 'settlement', transfer },
-                })
-              }
-            />
-            <Balances view={view} />
-          </Box>
-        )}
-        {screen === 'settings' && (
-          <RoomSettings
-            view={view}
-            editSettings={() => setDialog({ type: 'settings' })}
-            editMember={(member) => setDialog({ type: 'member', member })}
-            archive={() => setDialog({ type: 'archive' })}
+        {screens.map(({ key, label, icon }) => (
+          <Tab
+            key={key}
+            id={`${key}-tab`}
+            aria-controls={`${key}-panel`}
+            value={key}
+            label={label}
+            icon={icon}
+            iconPosition="start"
           />
-        )}
-      </Box>
+        ))}
+      </Tabs>
+      {screens.map(({ key }) => (
+        <Box
+          key={key}
+          id={`${key}-panel`}
+          role="tabpanel"
+          aria-labelledby={`${key}-tab`}
+          hidden={screen !== key}
+          tabIndex={0}
+        >
+          {screen === key && panels[key]}
+        </Box>
+      ))}
     </Stack>
   );
 }

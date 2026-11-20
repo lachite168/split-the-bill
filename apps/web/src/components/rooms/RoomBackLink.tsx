@@ -8,9 +8,10 @@ export default function BackLink() {
       component={RouterLink}
       to="/"
       startIcon={<ArrowBackRounded />}
-      sx={{ alignSelf: 'flex-start' }}
+      color="inherit"
+      sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}
     >
-      開いた部屋
+      ホーム
     </Button>
   );
 }

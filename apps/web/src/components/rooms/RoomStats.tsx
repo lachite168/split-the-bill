@@ -1,4 +1,4 @@
-import { Box, Card, Typography } from '@mui/material';
+import { Card, Typography } from '@mui/material';
 import {
   PeopleOutlineRounded,
   ReceiptLongOutlined,
@@ -28,25 +28,22 @@ export default function RoomStats({ view }: { view: RoomView }) {
       icon: <PeopleOutlineRounded />,
     },
   ];
+
   return (
-    <Box className="room-stats">
-      {values.map((stat) => (
-        <Card key={stat.key} className="stat-card">
-          <Box className="section-icon">{stat.icon}</Box>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography color="text.secondary" variant="body2">
-              {stat.label}
+    <Card className="room-stats" component="dl" aria-label="部屋の概要">
+      {values.map(({ key, label, value, icon }) => (
+        <div key={key} className="room-stat">
+          <span className="section-icon">{icon}</span>
+          <div className="stat-content">
+            <Typography component="dt" color="text.secondary" variant="body2">
+              {label}
             </Typography>
-            <Typography
-              className="money"
-              variant="h6"
-              sx={{ overflowWrap: 'anywhere' }}
-            >
-              {stat.value}
+            <Typography component="dd" className="money" variant="h6">
+              {value}
             </Typography>
-          </Box>
-        </Card>
+          </div>
+        </div>
       ))}
-    </Box>
+    </Card>
   );
 }
