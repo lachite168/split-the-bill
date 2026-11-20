@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
@@ -16,43 +16,43 @@ import {
   DialogTitle,
   Link,
   Stack,
-  Typography
-} from '@mui/material'
-import { Add, CheckCircleOutlined } from '@mui/icons-material'
-import { useSnackbar } from 'notistack'
-import { api, errorMessage as message, type Item } from '@/api'
-import { useAuth } from '@/store'
-import dayjs from '@/lib/date'
-import ItemEditor from '@/components/ItemEditor'
+  Typography,
+} from '@mui/material';
+import { Add, CheckCircleOutlined } from '@mui/icons-material';
+import { useSnackbar } from 'notistack';
+import { api, errorMessage as message, type Item } from '@/api';
+import { useAuth } from '@/store';
+import dayjs from '@/lib/date';
+import ItemEditor from '@/components/ItemEditor';
 export default function Items() {
-  const [open, setOpen] = useState(false)
-  const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all')
-  const client = useQueryClient()
-  const userId = useAuth(s => s.session?.user.id)
-  const { enqueueSnackbar } = useSnackbar()
-  const query = useQuery({ queryKey: ['items', userId], queryFn: api.items })
+  const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'active' | 'done'>('all');
+  const client = useQueryClient();
+  const userId = useAuth((s) => s.session?.user.id);
+  const { enqueueSnackbar } = useSnackbar();
+  const query = useQuery({ queryKey: ['items', userId], queryFn: api.items });
   const create = useMutation({
     mutationFn: api.create,
     onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['items'] })
-      setOpen(false)
-      enqueueSnackbar('アイテムを追加しました', { variant: 'success' })
+      void client.invalidateQueries({ queryKey: ['items'] });
+      setOpen(false);
+      enqueueSnackbar('アイテムを追加しました', { variant: 'success' });
     },
-    onError: error => enqueueSnackbar(message(error), { variant: 'error' })
-  })
+    onError: (error) => enqueueSnackbar(message(error), { variant: 'error' }),
+  });
   const toggle = useMutation({
     mutationFn: (item: Item) =>
       api.update(item.id, { ...item, completed: !item.completed }),
-    onSuccess: item => {
-      client.setQueryData(['item', userId, item.id], item)
-      void client.invalidateQueries({ queryKey: ['items'] })
+    onSuccess: (item) => {
+      client.setQueryData(['item', userId, item.id], item);
+      void client.invalidateQueries({ queryKey: ['items'] });
     },
-    onError: error => enqueueSnackbar(message(error), { variant: 'error' })
-  })
-  const items = query.data ?? []
+    onError: (error) => enqueueSnackbar(message(error), { variant: 'error' }),
+  });
+  const items = query.data ?? [];
   const visible = items.filter(
-    i => filter === 'all' || (filter === 'done' ? i.completed : !i.completed)
-  )
+    (i) => filter === 'all' || (filter === 'done' ? i.completed : !i.completed),
+  );
   return (
     <>
       <Stack
@@ -61,7 +61,7 @@ export default function Items() {
         sx={{
           justifyContent: 'space-between',
           alignItems: { sm: 'center' },
-          mb: 4
+          mb: 4,
         }}
       >
         <Box>
@@ -91,7 +91,7 @@ export default function Items() {
           [
             ['all', 'すべて'],
             ['active', '未完了'],
-            ['done', '完了']
+            ['done', '完了'],
           ] as const
         ).map(([value, label]) => (
           <Chip
@@ -100,9 +100,9 @@ export default function Items() {
               label +
               ' · ' +
               items.filter(
-                i =>
+                (i) =>
                   value === 'all' ||
-                  (value === 'done' ? i.completed : !i.completed)
+                  (value === 'done' ? i.completed : !i.completed),
               ).length
             }
             color={filter === value ? 'primary' : 'default'}
@@ -122,7 +122,7 @@ export default function Items() {
         </Alert>
       ) : (
         <Stack spacing={1.5}>
-          {visible.map(item => (
+          {visible.map((item) => (
             <Card key={item.id}>
               <Stack
                 direction="row"
@@ -139,8 +139,8 @@ export default function Items() {
                         item.title +
                         'を' +
                         (item.completed ? '未完了' : '完了') +
-                        'にする'
-                    }
+                        'にする',
+                    },
                   }}
                 />
                 <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -154,7 +154,7 @@ export default function Items() {
                       overflowWrap: 'anywhere',
                       textDecoration: item.completed
                         ? 'line-through'
-                        : undefined
+                        : undefined,
                     }}
                   >
                     {item.title}
@@ -200,7 +200,7 @@ export default function Items() {
         <DialogTitle>新しいアイテム</DialogTitle>
         <DialogContent>
           <ItemEditor
-            onSave={input => create.mutate(input)}
+            onSave={(input) => create.mutate(input)}
             pending={create.isPending}
           />
         </DialogContent>
@@ -211,5 +211,5 @@ export default function Items() {
         </DialogActions>
       </Dialog>
     </>
-  )
+  );
 }
