@@ -4,7 +4,6 @@ services:
       context: .
       target: api
     environment:
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
       RUST_LOG: ${RUST_LOG:-starter_api=info,tower_http=info}
     ports:
@@ -13,13 +12,7 @@ services:
       - sqlite-data:/data
     healthcheck:
       test:
-        [
-          'CMD',
-          'curl',
-          '--fail',
-          '--silent',
-          'http://localhost:3000/api/health',
-        ]
+        ['CMD', 'curl', '--fail', '--silent', 'http://localhost:3000/health']
       interval: 10s
       timeout: 3s
       retries: 5

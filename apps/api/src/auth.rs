@@ -1,188 +1,177 @@
 use crate::{AppState, error::ApiError};
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
-    password_hash::{SaltString, rand_core::OsRng},
+    password_hash::{
+        SaltString,
+        rand_core::{OsRng, RngCore},
+    },
 };
 use axum::{
-    Json,
-    extract::{FromRequestParts, State},
-    http::{StatusCode, request::Parts},
+    extract::{FromRequestParts, Path},
+    http::{header::AUTHORIZATION, request::Parts},
 };
-use chrono::Utc;
-use jsonwebtoken::{DecodingKey, EncodingKey, Header, Validation, decode, encode};
+use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use sqlx::SqliteConnection;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 #[derive(Deserialize, ToSchema)]
-pub struct Credentials {
-    pub email: String,
+#[serde(deny_unknown_fields)]
+pub struct PasswordInput {
     pub password: String,
 }
-#[derive(Serialize, Deserialize, sqlx::FromRow, ToSchema)]
-pub struct User {
+
+#[derive(Serialize, ToSchema)]
+pub struct SessionExpiry {
+    pub expires_at: DateTime<Utc>,
+}
+
+pub fn normalize_room_id(value: &str) -> Result<String, ApiError> {
+    validate_code(value, "部屋ID")?;
+    Ok(value.to_ascii_lowercase())
+}
+
+fn validate_code(value: &str, label: &str) -> Result<(), ApiError> {
+    if !(4..=32).contains(&value.len())
+        || !value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        return Err(ApiError::Validation(format!(
+            "{label}は半角英数字・ハイフン・アンダースコアの4〜32文字で入力してください"
+        )));
+    }
+    Ok(())
+}
+
+pub async fn hash_password(password: String) -> Result<String, ApiError> {
+    validate_code(&password, "パスワード")?;
+    Ok(tokio::task::spawn_blocking(move || {
+        Argon2::default()
+            .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
+            .map(|hash| hash.to_string())
+            .map_err(|error| anyhow::anyhow!("{error}"))
+    })
+    .await
+    .map_err(anyhow::Error::from)??)
+}
+
+pub async fn verify_password(password: String, hash: Option<String>) -> Result<(), ApiError> {
+    validate_code(&password, "パスワード")?;
+    let verified = tokio::task::spawn_blocking(move || {
+        let Some(hash) = hash else {
+            let _ = Argon2::default()
+                .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng));
+            return false;
+        };
+        PasswordHash::new(&hash).is_ok_and(|hash| {
+            Argon2::default()
+                .verify_password(password.as_bytes(), &hash)
+                .is_ok()
+        })
+    })
+    .await
+    .map_err(anyhow::Error::from)?;
+    if verified {
+        Ok(())
+    } else {
+        Err(ApiError::Unauthorized)
+    }
+}
+
+fn token_hash(token: &str) -> String {
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+fn expires_at(now: DateTime<Utc>) -> DateTime<Utc> {
+    now + Duration::days(30)
+}
+
+pub async fn new_session(
+    db: &mut SqliteConnection,
+    room_id: &str,
+) -> Result<(String, DateTime<Utc>), ApiError> {
+    let mut bytes = [0_u8; 32];
+    OsRng
+        .try_fill_bytes(&mut bytes)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let token = hex::encode(bytes);
+    let now = Utc::now();
+    let expiry = expires_at(now);
+    sqlx::query("DELETE FROM room_sessions WHERE room_id = ? AND expires_at <= ?")
+        .bind(room_id)
+        .bind(now.timestamp())
+        .execute(&mut *db)
+        .await?;
+    sqlx::query("INSERT INTO room_sessions (token_hash, room_id, expires_at) VALUES (?, ?, ?)")
+        .bind(token_hash(&token))
+        .bind(room_id)
+        .bind(expiry.timestamp())
+        .execute(&mut *db)
+        .await?;
+    Ok((token, expiry))
+}
+
+#[derive(Deserialize)]
+pub struct RoomPath {
+    pub room_id: String,
+    pub entity_id: Option<String>,
+}
+
+pub struct RoomAccess {
     pub id: String,
-    pub email: String,
-    pub created_at: String,
+    pub entity_id: Option<String>,
+    hash: String,
 }
-#[derive(Serialize, Deserialize, ToSchema)]
-pub struct Session {
-    pub token: String,
-    pub user: User,
-}
-#[derive(Serialize, Deserialize)]
-struct Claims {
-    sub: String,
-    exp: usize,
-    iss: String,
-}
-pub struct AuthUser(pub String);
-impl FromRequestParts<AppState> for AuthUser {
+
+impl FromRequestParts<AppState> for RoomAccess {
     type Rejection = ApiError;
+
     async fn from_request_parts(
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let token = parts
+        let Path(path) = Path::<RoomPath>::from_request_parts(parts, state)
+            .await
+            .map_err(|_| ApiError::NotFound)?;
+        let id = normalize_room_id(&path.room_id)?;
+        let authorization = parts
             .headers
-            .get("authorization")
-            .and_then(|h| h.to_str().ok())
-            .and_then(|h| h.strip_prefix("Bearer "))
+            .get(AUTHORIZATION)
+            .and_then(|header| header.to_str().ok())
+            .and_then(|header| header.split_once(' '))
+            .filter(|(scheme, token)| scheme.eq_ignore_ascii_case("bearer") && token.len() == 64)
+            .map(|(_, token)| token)
             .ok_or(ApiError::Unauthorized)?;
-        let mut validation = Validation::default();
-        validation.set_issuer(&["starter-api"]);
-        let key =
-            DecodingKey::from_secret(state.jwt_secret.as_bytes()).map_err(anyhow::Error::from)?;
-        let claims = decode::<Claims>(token, &key, &validation)
-            .map_err(|_| ApiError::Unauthorized)?
-            .claims;
-        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM users WHERE id = ?)")
-            .bind(&claims.sub)
-            .fetch_one(&state.db)
-            .await?;
-        if !exists {
+        let hash = token_hash(authorization);
+        let valid: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM room_sessions WHERE token_hash = ? AND room_id = ? AND expires_at > ?)",
+        ).bind(&hash).bind(&id).bind(Utc::now().timestamp()).fetch_one(&state.db).await?;
+        if !valid {
             return Err(ApiError::Unauthorized);
         }
-        Ok(Self(claims.sub))
-    }
-}
-fn session(user: User, secret: &str) -> Result<Session, ApiError> {
-    let claims = Claims {
-        sub: user.id.clone(),
-        exp: (Utc::now() + chrono::Duration::hours(1)).timestamp() as usize,
-        iss: "starter-api".into(),
-    };
-    let key = EncodingKey::from_secret(secret.as_bytes()).map_err(anyhow::Error::from)?;
-    let token = encode(&Header::default(), &claims, &key).map_err(anyhow::Error::from)?;
-    Ok(Session { token, user })
-}
-fn normalize(input: &Credentials) -> Result<String, ApiError> {
-    let email = input.email.trim().to_lowercase();
-    let valid_email = email.split_once('@').is_some_and(|(local, domain)| {
-        !local.is_empty()
-            && domain.contains('.')
-            && !domain.starts_with('.')
-            && !domain.ends_with('.')
-    });
-    if email.len() > 254 || email.chars().any(char::is_whitespace) || !valid_email {
-        return Err(ApiError::Validation(
-            "有効なメールアドレスを入力してください".into(),
-        ));
-    }
-    if input.password.len() < 12 || input.password.len() > 128 {
-        return Err(ApiError::Validation(
-            "パスワードは12〜128バイトで入力してください".into(),
-        ));
-    }
-    Ok(email)
-}
-#[utoipa::path(post, path="/api/auth/register", request_body=Credentials, responses((status=201, body=Session), (status=400, body=crate::error::ErrorBody), (status=409, body=crate::error::ErrorBody)), tag="auth")]
-pub async fn register(
-    State(state): State<AppState>,
-    Json(input): Json<Credentials>,
-) -> Result<(StatusCode, Json<Session>), ApiError> {
-    let email = normalize(&input)?;
-    let password = input.password;
-    let hash = tokio::task::spawn_blocking(move || {
-        Argon2::default()
-            .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
-            .map(|h| h.to_string())
-            .map_err(|e| anyhow::anyhow!("{e}"))
-    })
-    .await
-    .map_err(anyhow::Error::from)??;
-    let user = User {
-        id: Uuid::now_v7().to_string(),
-        email,
-        created_at: Utc::now().to_rfc3339(),
-    };
-    let result =
-        sqlx::query("INSERT INTO users(id,email,password_hash,created_at) VALUES(?,?,?,?)")
-            .bind(&user.id)
-            .bind(&user.email)
-            .bind(hash)
-            .bind(&user.created_at)
-            .execute(&state.db)
-            .await;
-    match result {
-        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => return Err(ApiError::Conflict),
-        Err(e) => return Err(e.into()),
-        Ok(_) => {}
-    }
-    Ok((StatusCode::CREATED, Json(session(user, &state.jwt_secret)?)))
-}
-#[utoipa::path(post, path="/api/auth/login", request_body=Credentials, responses((status=200, body=Session), (status=401, body=crate::error::ErrorBody)), tag="auth")]
-pub async fn login(
-    State(state): State<AppState>,
-    Json(input): Json<Credentials>,
-) -> Result<Json<Session>, ApiError> {
-    let email = normalize(&input)?;
-    let record: Option<(String, String, String, String)> =
-        sqlx::query_as("SELECT id,email,created_at,password_hash FROM users WHERE email=?")
-            .bind(email)
-            .fetch_optional(&state.db)
-            .await?;
-    // Run Argon2 even for unknown accounts to avoid a cheap account-existence timing signal.
-    let password = input.password;
-    let hash = record.as_ref().map(|r| r.3.clone());
-    let valid = tokio::task::spawn_blocking(move || {
-        if let Some(hash) = hash {
-            PasswordHash::new(&hash).is_ok_and(|h| {
-                Argon2::default()
-                    .verify_password(password.as_bytes(), &h)
-                    .is_ok()
-            })
-        } else {
-            let _ = Argon2::default()
-                .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng));
-            false
-        }
-    })
-    .await
-    .map_err(anyhow::Error::from)?;
-    if !valid {
-        return Err(ApiError::Unauthorized);
-    }
-    let (id, email, created_at, _) = record.ok_or(ApiError::Unauthorized)?;
-    Ok(Json(session(
-        User {
+        Ok(Self {
             id,
-            email,
-            created_at,
-        },
-        &state.jwt_secret,
-    )?))
+            entity_id: path.entity_id,
+            hash,
+        })
+    }
 }
-#[utoipa::path(get, path="/api/auth/me", security(("bearer"=[])), responses((status=200, body=User), (status=401, body=crate::error::ErrorBody)), tag="auth")]
-pub async fn me(
-    State(state): State<AppState>,
-    AuthUser(id): AuthUser,
-) -> Result<Json<User>, ApiError> {
-    Ok(Json(
-        sqlx::query_as("SELECT id,email,created_at FROM users WHERE id=?")
-            .bind(id)
-            .fetch_optional(&state.db)
-            .await?
-            .ok_or(ApiError::Unauthorized)?,
-    ))
+
+impl RoomAccess {
+    pub fn entity(&self) -> Result<&str, ApiError> {
+        self.entity_id.as_deref().ok_or(ApiError::NotFound)
+    }
+
+    pub async fn renew(&self, state: &AppState) -> Result<SessionExpiry, ApiError> {
+        let now = Utc::now();
+        let expires_at: i64 = sqlx::query_scalar(
+            "UPDATE room_sessions SET expires_at = MAX(expires_at, ?) WHERE token_hash = ? AND room_id = ? AND expires_at > ? RETURNING expires_at",
+        ).bind(expires_at(now).timestamp()).bind(&self.hash).bind(&self.id).bind(now.timestamp())
+            .fetch_optional(&state.db).await?.ok_or(ApiError::Unauthorized)?;
+        let expires_at = DateTime::from_timestamp(expires_at, 0)
+            .ok_or_else(|| anyhow::anyhow!("invalid session timestamp"))?;
+        Ok(SessionExpiry { expires_at })
+    }
 }

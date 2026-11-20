@@ -30,7 +30,7 @@ description = "Format Web and API code"
 run = "npm run format"
 
 [tasks.test]
-description = "Run API integration tests"
+description = "Run Web and API tests"
 run = "npm test"
 
 [tasks.check]

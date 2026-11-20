@@ -1,0 +1,57 @@
+import { Avatar, Card, Divider, Stack, Typography } from '@mui/material';
+import type { RoomView } from '@/api';
+import { exactYen, roundYen, yen } from '@/lib/format';
+import { memberName } from '@/lib/members';
+
+export function Balances({ view }: { view: RoomView }) {
+  return (
+    <Card className="panel">
+      <Stack direction="row" className="panel-header">
+        <Typography component="h2" variant="h6">
+          メンバーの残高
+        </Typography>
+      </Stack>
+      <Stack divider={<Divider />} className="panel-list">
+        {view.ledger.balances.map(({ member_id, amount }) => {
+          const name = memberName(view.members, member_id);
+          const rounded = roundYen(amount);
+          const sign = Math.sign(amount.whole || amount.numerator);
+          return (
+            <Stack key={member_id} direction="row" className="list-row">
+              <Avatar className="member-avatar" aria-hidden="true">
+                {Array.from(name)[0]}
+              </Avatar>
+              <Typography
+                sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
+              >
+                {name}
+              </Typography>
+              <Stack
+                sx={{
+                  textAlign: 'right',
+                  minWidth: 0,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                <Typography
+                  className="money"
+                  variant="subtitle2"
+                  color={sign > 0 ? 'primary' : 'text.primary'}
+                >
+                  {rounded > 0 ? '+' : ''}
+                  {yen(rounded)}
+                </Typography>
+                {sign !== 0 && (
+                  <Typography color="text.secondary" variant="caption">
+                    {sign > 0 ? '受け取り' : '支払い'}
+                    {amount.numerator !== 0 ? ` ・ ${exactYen(amount)}` : ''}
+                  </Typography>
+                )}
+              </Stack>
+            </Stack>
+          );
+        })}
+      </Stack>
+    </Card>
+  );
+}

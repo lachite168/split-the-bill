@@ -9,12 +9,16 @@ use utoipa::ToSchema;
 pub enum ApiError {
     #[error("{0}")]
     Validation(String),
-    #[error("認証が必要です")]
+    #[error("部屋IDまたはパスワードを確認してください。入室状態が切れた場合は入り直してください")]
     Unauthorized,
-    #[error("アイテムが見つかりません")]
+    #[error("対象が見つかりません")]
     NotFound,
-    #[error("このメールアドレスは登録済みです")]
-    Conflict,
+    #[error("{0}")]
+    Conflict(String),
+    #[error("この部屋はアーカイブされています。編集するにはアーカイブを解除してください")]
+    Archived,
+    #[error("オーバーフローしました")]
+    Overflow,
     #[error(transparent)]
     Database(#[from] sqlx::Error),
     #[error(transparent)]
@@ -31,7 +35,9 @@ impl IntoResponse for ApiError {
             Self::Validation(_) => (StatusCode::BAD_REQUEST, "validation_error"),
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found"),
-            Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
+            Self::Archived => (StatusCode::CONFLICT, "room_archived"),
+            Self::Overflow => (StatusCode::UNPROCESSABLE_ENTITY, "overflow"),
             Self::Database(_) | Self::Internal(_) => {
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
             }

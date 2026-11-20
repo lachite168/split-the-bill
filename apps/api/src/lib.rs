@@ -1,28 +1,26 @@
-pub mod auth;
+mod auth;
 pub mod error;
-pub mod items;
+mod ledger;
+mod rooms;
 use axum::{
     Json, Router,
     http::{HeaderValue, Method},
-    routing::{get, post},
+    routing::get,
 };
 use serde::Serialize;
 use sqlx::SqlitePool;
-use std::sync::Arc;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::{OpenApi, ToSchema};
-use utoipa_swagger_ui::SwaggerUi;
+use utoipa_swagger_ui::{Config, SwaggerUi};
 #[derive(Clone)]
 pub struct AppState {
     pub db: SqlitePool,
-    pub jwt_secret: Arc<str>,
-    pub http: reqwest::Client,
 }
 #[derive(Serialize, ToSchema)]
 pub struct Health {
     status: String,
 }
-#[utoipa::path(get, path = "/api/health", responses((status = 200, body = Health)), tag = "system")]
+#[utoipa::path(get, path = "/health", responses((status = 200, body = Health)), tag = "system")]
 async fn health(
     axum::extract::State(state): axum::extract::State<AppState>,
 ) -> Result<Json<Health>, error::ApiError> {
@@ -32,8 +30,17 @@ async fn health(
     }))
 }
 #[derive(OpenApi)]
-#[openapi(paths(health, auth::register, auth::login, auth::me, items::list, items::create, items::get_one, items::update, items::delete),
- components(schemas(Health, error::ErrorBody, auth::Credentials, auth::Session, auth::User, items::Item, items::ItemInput)), modifiers(&Security))]
+#[openapi(
+    info(title = "walican API", description = "Room-scoped access for shared expenses, refunds, and settlements."),
+    servers((url = "/api")),
+    paths(
+        health, rooms::entry::create, rooms::entry::join, rooms::entry::renew, rooms::read::get_room, rooms::read::summary,
+        rooms::settings::settings, rooms::settings::archive, rooms::members::add_member, rooms::members::update_member, rooms::members::delete_member,
+        rooms::records::add_record, rooms::records::update_record, rooms::records::delete_record
+    ),
+    components(schemas(Health, error::ErrorBody)),
+    modifiers(&Security)
+)]
 pub struct ApiDoc;
 struct Security;
 impl utoipa::Modify for Security {
@@ -52,16 +59,13 @@ impl utoipa::Modify for Security {
 }
 pub fn app(state: AppState, origin: &str) -> anyhow::Result<Router> {
     Ok(Router::new()
-        .route("/api/health", get(health))
-        .route("/api/auth/register", post(auth::register))
-        .route("/api/auth/login", post(auth::login))
-        .route("/api/auth/me", get(auth::me))
-        .route("/api/items", get(items::list).post(items::create))
-        .route(
-            "/api/items/{id}",
-            get(items::get_one).put(items::update).delete(items::delete),
+        .route("/health", get(health))
+        .merge(rooms::routes())
+        .merge(
+            SwaggerUi::new("/swagger-ui")
+                .url("/openapi.json", ApiDoc::openapi())
+                .config(Config::new(["/api/openapi.json"])),
         )
-        .merge(SwaggerUi::new("/swagger-ui").url("/api/openapi.json", ApiDoc::openapi()))
         .layer(
             CorsLayer::new()
                 .allow_origin(origin.parse::<HeaderValue>()?)
@@ -69,6 +73,7 @@ pub fn app(state: AppState, origin: &str) -> anyhow::Result<Router> {
                 .allow_headers([
                     axum::http::header::CONTENT_TYPE,
                     axum::http::header::AUTHORIZATION,
+                    rooms::IDEMPOTENCY_KEY,
                 ]),
         )
         .layer(TraceLayer::new_for_http())

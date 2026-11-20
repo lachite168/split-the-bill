@@ -1,0 +1,80 @@
+html {
+  min-width: 320px;
+}
+body {
+  margin: 0;
+}
+a,
+button,
+input,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+::selection {
+  background: #9ad9bd;
+  color: #10291f;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.app-header {
+  border-bottom: 1px solid var(--walican-line);
+}
+
+.header-inner {
+  min-height: 66px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header-inner .wordmark {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.brand-icon,
+.section-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--walican-fg);
+  background: var(--walican-tint);
+  flex: none;
+}
+
+.brand-icon {
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  background: #216553;
+}
+
+.brand-icon svg {
+  width: 20px;
+  transform: rotate(90deg);
+}
+
+.app-main {
+  flex: 1;
+  padding-top: 35px;
+  padding-bottom: 48px;
+}
+
+.app-footer {
+  display: flex !important;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--walican-line);
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
