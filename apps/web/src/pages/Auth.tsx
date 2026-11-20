@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -7,26 +7,26 @@ import {
   CardContent,
   Stack,
   TextField,
-  Typography
-} from '@mui/material'
-import { api, errorMessage as message } from '@/api'
-import { useAuth } from '@/store'
+  Typography,
+} from '@mui/material';
+import { api, errorMessage as message } from '@/api';
+import { useAuth } from '@/store';
 export default function Auth() {
-  const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const setSession = useAuth(s => s.setSession)
-  const client = useQueryClient()
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const setSession = useAuth((s) => s.setSession);
+  const client = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => api.auth(mode, email, password),
-    onSuccess: session => {
-      client.clear()
-      setSession(session)
-    }
-  })
+    onSuccess: (session) => {
+      client.clear();
+      setSession(session);
+    },
+  });
   function submit(event: FormEvent) {
-    event.preventDefault()
-    mutation.mutate()
+    event.preventDefault();
+    mutation.mutate();
   }
   return (
     <Card sx={{ maxWidth: 440, mx: 'auto', my: 6 }}>
@@ -46,7 +46,7 @@ export default function Auth() {
             type="email"
             autoComplete="email"
             value={email}
-            onChange={e => setEmail(e.target.value)}
+            onChange={(e) => setEmail(e.target.value)}
             required
             slotProps={{ htmlInput: { maxLength: 254 } }}
           />
@@ -58,7 +58,7 @@ export default function Auth() {
             }
             helperText="12〜128バイト（英数字なら12〜128文字）"
             value={password}
-            onChange={e => setPassword(e.target.value)}
+            onChange={(e) => setPassword(e.target.value)}
             required
             slotProps={{ htmlInput: { minLength: 12, maxLength: 128 } }}
           />
@@ -76,8 +76,8 @@ export default function Auth() {
           </Button>
           <Button
             onClick={() => {
-              setMode(mode === 'login' ? 'register' : 'login')
-              mutation.reset()
+              setMode(mode === 'login' ? 'register' : 'login');
+              mutation.reset();
             }}
           >
             {mode === 'login' ? 'アカウントを新規作成' : 'ログインに戻る'}
@@ -85,5 +85,5 @@ export default function Auth() {
         </Stack>
       </CardContent>
     </Card>
-  )
+  );
 }

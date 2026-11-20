@@ -18,7 +18,7 @@ services:
           'curl',
           '--fail',
           '--silent',
-          'http://localhost:3000/api/health'
+          'http://localhost:3000/api/health',
         ]
       interval: 10s
       timeout: 3s
