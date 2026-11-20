@@ -1,6 +1,30 @@
-use super::support::{add, add_record, create, member, server, settlement, view};
+use super::support::{add, add_record, create, member, server, settlement, traq_id, view};
+use axum::http::StatusCode;
+use axum_test::TestServer;
 use serde_json::{Value, json};
 use uuid::Uuid;
+use walican_api::{AppState, app, database::Database, traq::TraqDirectory};
+
+#[tokio::test]
+async fn missing_traq_config_keeps_health_available_and_blocks_rooms() {
+    let db = Database::connect("sqlite::memory:").await.unwrap();
+    let state = AppState {
+        db,
+        traq: TraqDirectory::unconfigured(),
+    };
+    let server = TestServer::new(app(state, "http://localhost:8080").unwrap());
+    server.get("/health").await.assert_status_ok();
+    server
+        .get("/auth/session")
+        .await
+        .assert_status(StatusCode::SERVICE_UNAVAILABLE)
+        .assert_json_contains(&json!({ "code": "traq_not_configured" }));
+    server
+        .get("/rooms/example-room")
+        .add_header("x-forwarded-user", "test-user")
+        .await
+        .assert_status(StatusCode::SERVICE_UNAVAILABLE);
+}
 
 #[tokio::test]
 async fn health_and_openapi_expose_room_operations() {
@@ -26,13 +50,103 @@ async fn health_and_openapi_expose_room_operations() {
 }
 
 #[tokio::test]
+async fn traq_login_is_required_even_with_a_room_token() {
+    let (mut server, _) = server().await;
+    server
+        .get("/auth/session")
+        .await
+        .assert_json_contains(&json!({ "id": traq_id("Test"), "name": "test-user" }));
+    let token = create(&server, "traq-room", &["A", "B"]).await;
+
+    server.clear_headers();
+    let session = server.get("/auth/session").await;
+    session.assert_status_unauthorized();
+    session.assert_json_contains(&json!({ "code": "traq_login_required" }));
+    server
+        .get("/auth/session")
+        .add_header("x-forwarded-user", "")
+        .await
+        .assert_status_unauthorized();
+    server.post("/rooms").await.assert_status_unauthorized();
+    server
+        .post("/rooms/traq-room/join")
+        .json(&json!({ "password": "Room_2026" }))
+        .await
+        .assert_status_unauthorized();
+    server
+        .get("/rooms/traq-room")
+        .add_header("authorization", &token)
+        .await
+        .assert_status_unauthorized();
+    server
+        .get("/openapi.json")
+        .await
+        .assert_status_unauthorized();
+    server.get("/health").await.assert_status_ok();
+}
+
+#[tokio::test]
+async fn room_history_is_private_and_legacy_import_does_not_grant_unverified_access() {
+    let (mut server, db) = server().await;
+    let bearer = create(&server, "legacy-room", &["A", "B"]).await;
+    server.get("/me/rooms").await.assert_status_ok();
+    sqlx::query("UPDATE room_sessions SET traq_user_id = NULL WHERE room_id = 'legacy-room'")
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM user_room_history WHERE room_id = 'legacy-room'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let room = json!({
+        "id": "legacy-room", "name": "以前の部屋名",
+        "created_at": "2026-01-01T00:00:00Z", "archived_at": null
+    });
+    let entry = json!({
+        "room_id": "legacy-room", "room": room,
+        "last_opened": "2026-01-02T00:00:00Z", "token": bearer.strip_prefix("Bearer ")
+    });
+    server
+        .post("/me/rooms/import")
+        .json(&json!({ "user_id": traq_id("Test"), "entries": [entry.clone()] }))
+        .await
+        .assert_json(&json!({ "room_ids": ["legacy-room"], "requires_password": 0 }));
+    server.get("/rooms/legacy-room").await.assert_status_ok();
+    let history = server.get("/me/rooms").await.json::<Value>();
+    assert_eq!(history[0]["room"]["name"], "旅行");
+
+    server.clear_headers();
+    server.add_header("x-forwarded-user", "other-user");
+    server.get("/me/rooms").await.assert_json(&json!([]));
+    server
+        .get("/rooms/legacy-room")
+        .add_header("authorization", &bearer)
+        .await
+        .assert_status_unauthorized();
+    server
+        .post("/me/rooms/import")
+        .json(&json!({ "user_id": traq_id("Test"), "entries": [entry.clone()] }))
+        .await
+        .assert_status_conflict();
+    server.get("/me/rooms").await.assert_json(&json!([]));
+    server
+        .post("/me/rooms/import")
+        .json(&json!({ "user_id": traq_id("Other"), "entries": [entry] }))
+        .await
+        .assert_json(&json!({ "room_ids": ["legacy-room"], "requires_password": 1 }));
+    server
+        .get("/rooms/legacy-room")
+        .await
+        .assert_status_unauthorized();
+    let history = server.get("/me/rooms").await.json::<Value>();
+    assert_eq!(history[0]["room"]["name"], "以前の部屋名");
+}
+
+#[tokio::test]
 async fn room_access_is_scoped_case_insensitive_and_renewable() {
     let (server, db) = server().await;
     let token = create(&server, "Trip_2026", &["A", "B"]).await;
-    server
-        .get("/rooms/trip_2026")
-        .await
-        .assert_status_unauthorized();
+    server.get("/rooms/trip_2026").await.assert_status_ok();
     assert_eq!(
         view(&server, "TRIP_2026", &token).await["room"]["id"],
         "trip_2026"
@@ -40,7 +154,7 @@ async fn room_access_is_scoped_case_insensitive_and_renewable() {
     server
         .post("/rooms")
         .json(&json!({
-            "id": "TRIP_2026", "name": "別の部屋", "password": "xxxx", "members": ["X"]
+            "id": "TRIP_2026", "name": "別の部屋", "password": "xxxx", "members": [traq_id("X")]
         }))
         .await
         .assert_status_conflict();
@@ -130,21 +244,26 @@ async fn room_access_is_scoped_case_insensitive_and_renewable() {
 }
 
 #[tokio::test]
-async fn validation_applies_grapheme_limits_and_allows_self_settlements() {
+async fn validation_requires_traq_ids_and_allows_self_settlements() {
     let (server, _) = server().await;
-    let valid_name = "👩‍👩‍👧‍👦".repeat(32);
-    let token = create(&server, "test-room", &[&valid_name]).await;
+    let token = create(&server, "test-room", &["A"]).await;
     let initial = view(&server, "test-room", &token).await;
     let a = member(&initial, 0);
-    assert_eq!(initial["members"][0]["name"], valid_name);
-    for name in ["e\u{301}".repeat(33), "1\n2".into()] {
+    assert_eq!(initial["members"][0]["traq_id"], json!(traq_id("A")));
+    for body in [json!({ "name": "C" }), json!({ "traq_id": Uuid::nil() })] {
         server
             .post("/rooms/test-room/members")
             .add_header("authorization", &token)
-            .json(&json!({ "name": name }))
+            .json(&body)
             .await
             .assert_status_bad_request();
     }
+    server
+        .post("/rooms/test-room/members")
+        .add_header("authorization", &token)
+        .json(&json!({ "traq_id": traq_id("A") }))
+        .await
+        .assert_status_conflict();
     add_record(
         &server,
         &token,

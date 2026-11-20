@@ -79,6 +79,7 @@ export default function RoomDialogs({
       {dialog?.type === 'member' && (
         <MemberEditor
           member={dialog.member}
+          members={view.members}
           archived={archived}
           save={access.saveMember}
           onClose={close}

@@ -1,8 +1,10 @@
+use std::borrow::Cow;
+
 use anyhow::{Context, bail, ensure};
 use sqlx::{
-    Any, AnyPool, ConnectOptions, Transaction,
+    Any, AnyPool, ConnectOptions, SqlStr, Transaction,
     any::{AnyPoolOptions, install_default_drivers},
-    migrate::Migrator,
+    migrate::{MigrateError, Migration, Migrator},
     mysql::MySqlConnectOptions,
 };
 use url::Url;
@@ -67,12 +69,11 @@ impl Database {
             })
             .connect(resolved.as_str())
             .await?;
-        let migrations = if sqlite {
-            &SQLITE_MIGRATIONS
+        if sqlite {
+            migrate_sqlite(&pool).await?;
         } else {
-            &MARIADB_MIGRATIONS
-        };
-        migrations.run(&pool).await?;
+            MARIADB_MIGRATIONS.run(&pool).await?;
+        }
         Ok(Self { pool, sqlite })
     }
 
@@ -90,6 +91,41 @@ impl Database {
 
     pub(crate) fn lock_rows(&self) -> bool {
         !self.sqlite
+    }
+}
+
+async fn migrate_sqlite(pool: &AnyPool) -> Result<(), MigrateError> {
+    match SQLITE_MIGRATIONS.run(pool).await {
+        Err(MigrateError::VersionMismatch(3)) => {
+            let migrations = sqlite_migrations_with_revised_history();
+            // This revision of migration 3 already implements migration 4.
+            // SQLx validates migration 3 against the exact historical SQL.
+            migrations.skip(pool, Some(4)).await?;
+            migrations.run(pool).await
+        }
+        result => result,
+    }
+}
+
+fn sqlite_migrations_with_revised_history() -> Migrator {
+    let migrations = SQLITE_MIGRATIONS
+        .iter()
+        .map(|migration| {
+            if migration.version != 3 {
+                return migration.clone();
+            }
+            Migration::new(
+                migration.version,
+                migration.description.clone(),
+                migration.migration_type,
+                SqlStr::from_static(include_str!("revised_user_room_history.sql")),
+                migration.no_tx,
+            )
+        })
+        .collect();
+    Migrator {
+        migrations: Cow::Owned(migrations),
+        ..Migrator::DEFAULT
     }
 }
 
@@ -111,4 +147,40 @@ fn neoshowcase_url() -> anyhow::Result<String> {
         .database(&required("NS_MARIADB_DATABASE")?)
         .to_url_lossy()
         .into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn revised_sqlite_history_survives_upgrade_and_restart() {
+        install_default_drivers();
+        let pool = AnyPoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        sqlite_migrations_with_revised_history()
+            .run_to(3, &pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO user_room_history
+                (traq_user_id, room_id, last_opened, expires_at, legacy_summary)
+             VALUES ('user', 'old-room', 1, 0, 'saved summary')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        migrate_sqlite(&pool).await.unwrap();
+        migrate_sqlite(&pool).await.unwrap();
+
+        let summary: String = sqlx::query_scalar("SELECT legacy_summary FROM user_room_history")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(summary, "saved summary");
+    }
 }

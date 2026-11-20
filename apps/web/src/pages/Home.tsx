@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Box, ButtonBase, Stack, Typography } from '@mui/material';
 import {
   AddRounded,
   ArrowForwardRounded,
   LoginRounded,
 } from '@mui/icons-material';
-import type { Session } from '@/api';
+import { roomHistoryKey, type Session } from '@/api';
 import { CreateRoom } from '@/components/rooms/CreateRoom';
 import { JoinRoom } from '@/components/rooms/JoinRoom';
 import RoomHistory from '@/components/rooms/RoomHistory';
-import { useRooms } from '@/store';
 
 const roomActions = [
   {
@@ -27,13 +27,13 @@ const roomActions = [
   },
 ] as const;
 
-export default function Home() {
-  const enter = useRooms((state) => state.enter);
+export default function Home({ userId }: { userId: string }) {
+  const client = useQueryClient();
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<'create' | 'join' | null>(null);
 
   function open(session: Session) {
-    enter(session);
+    void client.invalidateQueries({ queryKey: roomHistoryKey });
     setDialog(null);
     void navigate(`/rooms/${session.room.id}`);
   }
@@ -88,7 +88,7 @@ export default function Home() {
         </Box>
       </Box>
 
-      <RoomHistory />
+      <RoomHistory userId={userId} />
       {dialog === 'create' && (
         <CreateRoom onClose={() => setDialog(null)} onEnter={open} />
       )}

@@ -3,6 +3,8 @@ pub mod database;
 pub mod error;
 mod ledger;
 mod rooms;
+pub mod traq;
+mod traq_auth;
 use axum::{
     Json, Router,
     http::{HeaderValue, Method},
@@ -16,6 +18,7 @@ use utoipa_swagger_ui::{Config, SwaggerUi};
 #[derive(Clone)]
 pub struct AppState {
     pub db: Database,
+    pub traq: traq::TraqDirectory,
 }
 #[derive(Serialize, ToSchema)]
 pub struct Health {
@@ -35,8 +38,9 @@ async fn health(
     info(title = "walican API", description = "Room-scoped access for shared expenses, refunds, and settlements."),
     servers((url = "/api")),
     paths(
-        health, rooms::entry::create, rooms::entry::join, rooms::entry::renew, rooms::read::get_room, rooms::read::summary,
+        health, traq_auth::session, traq::list, rooms::entry::create, rooms::entry::join, rooms::entry::renew, rooms::read::get_room, rooms::read::summary,
         rooms::settings::settings, rooms::settings::archive, rooms::members::add_member, rooms::members::update_member, rooms::members::delete_member,
+        rooms::history::list, rooms::history::import,
         rooms::records::add_record, rooms::records::update_record, rooms::records::delete_record
     ),
     components(schemas(Health, error::ErrorBody)),
@@ -60,13 +64,19 @@ impl utoipa::Modify for Security {
 }
 pub fn app(state: AppState, origin: &str) -> anyhow::Result<Router> {
     Ok(Router::new()
-        .route("/health", get(health))
+        .route("/auth/session", get(traq_auth::session))
+        .route("/traq/users", get(traq::list))
         .merge(rooms::routes())
         .merge(
             SwaggerUi::new("/swagger-ui")
                 .url("/openapi.json", ApiDoc::openapi())
                 .config(Config::new(["/api/openapi.json"])),
         )
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            traq_auth::require_login,
+        ))
+        .route("/health", get(health))
         .layer(
             CorsLayer::new()
                 .allow_origin(origin.parse::<HeaderValue>()?)

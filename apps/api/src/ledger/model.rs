@@ -12,6 +12,18 @@ pub const MAX_MEMBERS: usize = 100;
 pub struct Member {
     pub id: String,
     pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traq_id: Option<uuid::Uuid>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub traq_name: Option<String>,
+}
+
+impl Member {
+    pub fn link_traq(&mut self, user: &crate::traq::TraqUser) {
+        self.name = user.label().to_owned();
+        self.traq_id = Some(user.id);
+        self.traq_name = Some(user.name.clone());
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

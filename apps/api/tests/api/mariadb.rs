@@ -1,10 +1,9 @@
 use axum::http::StatusCode;
-use axum_test::TestServer;
 use serde_json::Value;
 use uuid::Uuid;
-use walican_api::{AppState, app, database::Database};
+use walican_api::database::Database;
 
-use super::support::{create, member, settlement, view};
+use super::support::{authenticated_server, create, member, settlement, view};
 
 #[tokio::test]
 #[ignore = "requires the NeoShowcase environment variables and a disposable MariaDB database"]
@@ -14,7 +13,7 @@ async fn neoshowcase_migrations_and_persistence() {
         Ok("neoshowcase")
     );
     let db = Database::from_env().await.unwrap();
-    let server = TestServer::new(app(AppState { db }, "https://stb.trap.show").unwrap());
+    let server = authenticated_server(db, "https://stb.trap.show");
     let id = format!("test-{}", &Uuid::now_v7().simple().to_string()[..24]);
     let token = create(&server, &id, &["太郎", "花子"]).await;
     let initial = view(&server, &id, &token).await;
@@ -42,7 +41,7 @@ async fn neoshowcase_migrations_and_persistence() {
     drop(server);
 
     let db = Database::from_env().await.unwrap();
-    let server = TestServer::new(app(AppState { db }, "https://stb.trap.show").unwrap());
+    let server = authenticated_server(db, "https://stb.trap.show");
     let summary = server
         .get(&format!("/rooms/{id}/summary"))
         .add_header("authorization", &token)

@@ -1,19 +1,26 @@
 import type {
   Member,
+  LegacyRoom,
   MoneyRecord,
   RecordInput,
   RoomSummary,
   RoomView,
   Session,
+  TraqUser,
+  VisitedRoom,
 } from './api/types.ts';
 export type * from './api/types.ts';
 
+export const roomHistoryKey = ['room-history'] as const;
+
 export class ApiError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -33,7 +40,7 @@ async function request<T>(
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
   if (operation) headers.set('Idempotency-Key', operation);
-  const response = await fetch(`/api/rooms${path}`, {
+  const response = await fetch(`/api${path}`, {
     method,
     headers,
     cache: 'no-store',
@@ -46,15 +53,19 @@ async function request<T>(
       typeof error?.message === 'string'
         ? error.message
         : 'サーバーとの通信に失敗しました';
-    throw new ApiError(response.status, message);
+    throw new ApiError(
+      response.status,
+      message,
+      typeof error?.code === 'string' ? error.code : undefined,
+    );
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
 type RecordResult = { record: MoneyRecord; warnings: string[] };
 
-export function roomApi(id: string, token: string) {
-  const path = `/${encodeURIComponent(id)}`;
+export function roomApi(id: string, token?: string) {
+  const path = `/rooms/${encodeURIComponent(id)}`;
   return {
     renew: (signal: AbortSignal) =>
       request<{ expires_at: string }>(`${path}/session/renew`, {
@@ -77,10 +88,10 @@ export function roomApi(id: string, token: string) {
         token,
         body: { archived, confirm_unsettled: confirmUnsettled },
       }),
-    saveMember: (name: string, memberId?: string) =>
+    saveMember: (traqId: string, memberId?: string) =>
       request<Member>(
         `${path}/members${memberId ? `/${encodeURIComponent(memberId)}` : ''}`,
-        { method: memberId ? 'PUT' : 'POST', token, body: { name } },
+        { method: memberId ? 'PUT' : 'POST', token, body: { traq_id: traqId } },
       ),
     deleteMember: (memberId: string) =>
       request<void>(`${path}/members/${encodeURIComponent(memberId)}`, {
@@ -109,14 +120,25 @@ export function roomApi(id: string, token: string) {
 }
 
 export const api = {
+  session: (signal: AbortSignal) =>
+    request<TraqUser | null>('/auth/session', { signal }),
+  users: (signal: AbortSignal) =>
+    request<TraqUser[]>('/traq/users', { signal }),
+  history: (signal: AbortSignal) =>
+    request<VisitedRoom[]>('/me/rooms', { signal }),
+  importHistory: (userId: string, entries: LegacyRoom[]) =>
+    request<{ room_ids: string[]; requires_password: number }>(
+      '/me/rooms/import',
+      { method: 'POST', body: { user_id: userId, entries } },
+    ),
   create: (body: {
     id: string;
     name: string;
     password: string;
     members: string[];
-  }) => request<Session>('', { method: 'POST', body }),
+  }) => request<Session>('/rooms', { method: 'POST', body }),
   join: (id: string, password: string) =>
-    request<Session>(`/${encodeURIComponent(id)}/join`, {
+    request<Session>(`/rooms/${encodeURIComponent(id)}/join`, {
       method: 'POST',
       body: { password },
     }),

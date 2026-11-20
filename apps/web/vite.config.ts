@@ -3,9 +3,10 @@ import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-import { getApiProxyTarget } from './dev.config.ts';
+import { getApiProxyTarget, getTraqClient } from './dev.config.ts';
+import { devTraqAuth } from './dev.traq-auth.ts';
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, isPreview, mode }) => {
   const target = getApiProxyTarget(mode);
   const proxy = {
     '/api/': {
@@ -17,7 +18,12 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      command === 'serve' &&
+        !isPreview &&
+        devTraqAuth(getTraqClient(mode), target),
+    ],
     build: {
       rolldownOptions: {
         output: {
@@ -36,6 +42,7 @@ export default defineConfig(({ mode }) => {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
     server: {
+      host: '127.0.0.1',
       port: 5173,
       strictPort: true,
       proxy,

@@ -14,6 +14,26 @@ export interface Session {
 export interface Member {
   id: string;
   name: string;
+  traq_id?: string;
+  traq_name?: string;
+}
+
+export interface TraqUser {
+  id: string;
+  name: string;
+  displayName: string;
+}
+
+export interface VisitedRoom {
+  room: RoomSummary;
+  last_opened: string;
+}
+
+export interface LegacyRoom {
+  room_id: string;
+  token?: string;
+  last_opened: string;
+  room: RoomSummary;
 }
 
 export type SplitMode = 'equal' | 'fixed' | 'ratio';

@@ -25,7 +25,13 @@ pub async fn get_room(
     State(state): State<AppState>,
     access: RoomAccess,
 ) -> Result<Json<RoomView>, ApiError> {
-    let room = Room::load(&mut *state.db.pool().acquire().await?, &access.id, false).await?;
+    let mut room = Room::load(&mut *state.db.pool().acquire().await?, &access.id, false).await?;
+    let users = state.traq.users().await?;
+    for member in &mut room.members {
+        if let Some(user) = users.iter().find(|user| Some(user.id) == member.traq_id) {
+            member.link_traq(user);
+        }
+    }
     let ledger = room.ledger()?;
     Ok(Json(RoomView {
         room: room.summary,

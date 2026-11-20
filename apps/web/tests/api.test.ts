@@ -33,7 +33,7 @@ test('Creating the same operation again sends the same key and body', async (con
   equal((await room.addRecord(input, key)).record.id, 'saved-id');
 });
 
-test('Server errors retain their status and display message', async (context) => {
+test('Server errors retain their status, code, and display message', async (context) => {
   context.mock.method(globalThis, 'fetch', async () =>
     Response.json(
       { code: 'overflow', message: 'オーバーフローしました' },
@@ -45,6 +45,7 @@ test('Server errors retain their status and display message', async (context) =>
     (error: unknown) =>
       error instanceof ApiError &&
       error.status === 422 &&
+      error.code === 'overflow' &&
       error.message === 'オーバーフローしました',
   );
 });

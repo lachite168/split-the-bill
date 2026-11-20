@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { useQueries } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
+  Alert,
+  Button,
   Card,
   Chip,
   FormControlLabel,
@@ -16,48 +18,42 @@ import {
   MeetingRoomOutlined,
   ReceiptLongOutlined,
 } from '@mui/icons-material';
-import { ApiError, roomApi } from '@/api';
+import { api, errorMessage, roomHistoryKey } from '@/api';
 import { dateTime } from '@/lib/format';
-import { useRooms } from '@/store';
+import { legacyRooms, removeImportedRooms } from '@/lib/legacyRooms';
 
-export default function RoomHistory() {
-  const rooms = useRooms((state) => state.rooms);
+export default function RoomHistory({ userId }: { userId: string }) {
+  const client = useQueryClient();
   const [showArchived, setShowArchived] = useState(false);
-  const entries = Object.values(rooms).sort((a, b) =>
-    b.lastOpened.localeCompare(a.lastOpened),
-  );
+  const [legacy, setLegacy] = useState(legacyRooms);
+  const history = useQuery({
+    queryKey: roomHistoryKey,
+    queryFn: ({ signal }) => api.history(signal),
+  });
+  const importHistory = useMutation({
+    mutationFn: async () => {
+      let count = 0;
+      let requiresPassword = 0;
+      for (let start = 0; start < legacy.length; start += 100) {
+        const batch = legacy.slice(start, start + 100);
+        const imported = await api.importHistory(userId, batch);
+        removeImportedRooms(
+          batch.filter((entry) => imported.room_ids.includes(entry.room_id)),
+        );
+        count += imported.room_ids.length;
+        requiresPassword += imported.requires_password;
+      }
+      return { count, requiresPassword };
+    },
+    onSettled: () => {
+      setLegacy(legacyRooms());
+      void client.invalidateQueries({ queryKey: roomHistoryKey });
+    },
+  });
+  const entries = history.data ?? [];
   const visible = entries.filter(
     (entry) => showArchived || !entry.room.archived_at,
   );
-  const summaries = useQueries({
-    queries: entries.flatMap(({ room, session }) => {
-      if (!session) return [];
-      const { id } = room;
-      const { token } = session;
-      return [
-        {
-          queryKey: ['room-summary', id, token],
-          queryFn: async ({ signal }: { signal: AbortSignal }) => {
-            try {
-              return await roomApi(id, token).summary(signal);
-            } catch (error) {
-              if (error instanceof ApiError && error.status === 401)
-                useRooms.getState().expire(id, token);
-              throw error;
-            }
-          },
-          staleTime: 0,
-          refetchInterval: 5_000,
-        },
-      ];
-    }),
-  });
-
-  useEffect(() => {
-    for (const result of summaries) {
-      if (result.data) useRooms.getState().remember(result.data);
-    }
-  }, [summaries]);
   return (
     <Box component="section" aria-labelledby="room-history-title">
       <Stack
@@ -85,10 +81,52 @@ export default function RoomHistory() {
           sx={{ mr: 0 }}
         />
       </Stack>
-      {visible.length > 0 ? (
+      {legacy.length > 0 && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              disabled={importHistory.isPending}
+              onClick={() => importHistory.mutate()}
+            >
+              取り込む
+            </Button>
+          }
+        >
+          このブラウザの旧履歴を、ログイン中のtraQユーザーに取り込めます。
+        </Alert>
+      )}
+      {importHistory.isSuccess && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {importHistory.data.count}件を取り込みました。
+          {importHistory.data.requiresPassword > 0 &&
+            `${importHistory.data.requiresPassword}件は、開くときに部屋のパスワードが必要です。`}
+        </Alert>
+      )}
+      {importHistory.isError && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {errorMessage(importHistory.error)}
+        </Alert>
+      )}
+      {history.isPending ? (
+        <Typography color="text.secondary" role="status">
+          履歴を読み込み中…
+        </Typography>
+      ) : history.isError ? (
+        <Alert
+          severity="error"
+          action={
+            <Button onClick={() => void history.refetch()}>再試行</Button>
+          }
+        >
+          {errorMessage(history.error)}
+        </Alert>
+      ) : visible.length > 0 ? (
         <Card>
           <Box component="ul" className="history-list">
-            {visible.map(({ room, lastOpened }) => (
+            {visible.map(({ room, last_opened }) => (
               <li key={room.id}>
                 <RouterLink to={`/rooms/${room.id}`} className="history-row">
                   <Box className="section-icon">
@@ -119,7 +157,7 @@ export default function RoomHistory() {
                       color="text.secondary"
                       sx={{ overflowWrap: 'anywhere' }}
                     >
-                      {room.id} ・ {dateTime(lastOpened)}
+                      {room.id} ・ {dateTime(last_opened)}
                     </Typography>
                   </Box>
                   <ArrowForwardRounded fontSize="small" color="action" />

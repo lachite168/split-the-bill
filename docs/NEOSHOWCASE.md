@@ -17,7 +17,7 @@
 | Use Database         | No                              | Yes、MariaDB                       |
 | Entrypoint / Command | —                               | 空欄                               |
 
-`main` に変更を取り込んでからデプロイする場合は、両方の Branch を `main` にします。別ブランチで先に試す場合は、そのブランチをリモートに push してから両方で選択します。
+traQ連携版をデプロイするときは、Frontend と Backend の両方で traQ 連携のブランチを選択します。
 
 ## URLs
 
@@ -33,6 +33,16 @@
 
 `/api/health` はプロキシで `/health` に変換して Axum に転送されます。Swagger UI は `/swagger-ui/` で配信し、同じホストの `/api/openapi.json` を読み込みます。SPA を有効にすると、共有リンクの `/rooms/...` を直接開けます。
 
+## traQログインを必須にする版
+
+この版では、Frontend と Backend の両方で認証対応のブランチをデプロイします。
+URL設定の「部員認証」は Frontend の `/`、Backend の `/api` と `/swagger-ui` をすべて **HARD** に設定します。
+
+- 未認証で開くと NeoShowcase が traQ 認証に案内します。ログイン後は、開いていたページに戻ります。
+- Axum は `X-Forwarded-User` が空のリクエストに `401` を返します。`/api/health` はヘルスチェック用です。
+- Axum は NeoShowcase が付与するヘッダーを信頼します。Backend を外部に公開する経路は上記の認証付きのURLに限定し、Port Forwarding は空欄にします。
+- 部屋の履歴は traQ ユーザーの UUID に紐づきます。同じURLで以前使っていたブラウザでは、ホームの「取り込む」から既存の履歴を移せます。旧トークンの確認ができない部屋も履歴には残り、開く際に部屋のパスワードを求めます。
+
 ## Backend の Environment Variables
 
 | Key                | Value                                      |
@@ -41,11 +51,12 @@
 | `HOST`             | `0.0.0.0`                                  |
 | `PORT`             | `3000`                                     |
 | `CORS_ORIGIN`      | `https://stb.trap.show`                    |
+| `TRAQ_BOT_TOKEN`   | ユーザー一覧取得用の traQ Bot Access Token |
 | `RUST_LOG`         | `walican_api=info,tower_http=info`（任意） |
 
 NeoShowcase が設定する `NS_MARIADB_HOSTNAME`、`NS_MARIADB_PORT`、`NS_MARIADB_DATABASE`、`NS_MARIADB_USER`、`NS_MARIADB_PASSWORD` をそのまま使います。起動時に MariaDB のマイグレーションを適用します。接続先が不足している場合は起動エラーになります。
 
-画面に残っている `DATABASE_URL` と `JWT_SECRET` は削除できます。NeoShowcase モードでは MariaDB の設定を優先し、セッションは既存のランダムな部屋トークンで管理します。Frontend の環境変数は空欄で構いません。
+NeoShowcase モードでは MariaDB の設定を優先します。traQ Bot Access Token は Backend の環境変数にだけ登録します。Bot は traQ のユーザー一覧を取得し、画像は traQ の公開アイコン API から表示します。Frontend の環境変数は空欄で構いません。
 
 ## 確認
 
@@ -53,5 +64,6 @@ NeoShowcase が設定する `NS_MARIADB_HOSTNAME`、`NS_MARIADB_PORT`、`NS_MARI
 - [API ヘルスチェック](https://stb.trap.show/api/health) が `{"status":"ok"}` を返すことを確認します。
 - [Swagger UI](https://stb.trap.show/swagger-ui/) が [OpenAPI JSON](https://stb.trap.show/api/openapi.json) を読み込めることを確認します。
 - Backend の再デプロイ後に作成済みの部屋を開けることを確認します。
+- 同じtraQユーザーで別ブラウザからログインし、履歴が表示されることを確認します。
 
 ローカル開発と既存の Compose は既定で SQLite を使用します。ローカルで MariaDB を使う場合は、`WALICAN_DATABASE` を設定せずに `DATABASE_URL` を `mysql://...` にできます。ローカルの SQLite にある部屋は別のデータベースに保存されています。

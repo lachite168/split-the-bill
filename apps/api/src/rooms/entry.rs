@@ -3,7 +3,7 @@ use crate::{
     error::{ApiError, ErrorBody},
 };
 use axum::{
-    Json,
+    Extension, Json,
     extract::{State, rejection::JsonRejection},
     http::StatusCode,
 };
@@ -16,6 +16,7 @@ use super::{
 };
 use crate::auth::{self, PasswordInput, RoomAccess, SessionExpiry};
 use crate::ledger::{self, MAX_MEMBERS};
+use crate::traq::TraqUser;
 use axum::extract::Path;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
@@ -27,7 +28,7 @@ pub struct CreateRoom {
     id: Option<String>,
     name: String,
     password: String,
-    members: Vec<String>,
+    members: Vec<Uuid>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -41,6 +42,7 @@ pub struct RoomSession {
     responses((status = 201, body = RoomSession), (status = 400, body = ErrorBody), (status = 409, body = ErrorBody)))]
 pub async fn create(
     State(state): State<AppState>,
+    Extension(user): Extension<TraqUser>,
     body: Result<Json<CreateRoom>, JsonRejection>,
 ) -> Result<(StatusCode, Json<RoomSession>), ApiError> {
     let input = decode_json(body)?;
@@ -66,8 +68,10 @@ pub async fn create(
         records: Vec::new(),
         archive_history: Vec::new(),
     };
-    for name in input.members {
-        room.add_member(name)?;
+    let users = state.traq.users().await?;
+    for id in input.members {
+        let member = super::members::find_user(&users, id)?;
+        room.add_member(member)?;
     }
     let hash = auth::hash_password(input.password).await?;
     let mut tx = state.db.begin_write().await?;
@@ -93,7 +97,7 @@ pub async fn create(
             Err(error) => return Err(error.into()),
         }
     }
-    let (token, expires_at) = auth::new_session(&mut tx, &room.summary.id).await?;
+    let (token, expires_at) = auth::new_session(&state, &mut tx, &room.summary.id, user.id).await?;
     tx.commit().await?;
     Ok((
         StatusCode::CREATED,
@@ -110,6 +114,7 @@ pub async fn create(
     responses((status = 200, body = RoomSession), (status = 401, body = ErrorBody)))]
 pub async fn join(
     State(state): State<AppState>,
+    Extension(user): Extension<TraqUser>,
     Path(room_id): Path<String>,
     body: Result<Json<PasswordInput>, JsonRejection>,
 ) -> Result<Json<RoomSession>, ApiError> {
@@ -129,7 +134,7 @@ pub async fn join(
     if password_hash.as_deref() != Some(&current_hash) {
         return Err(ApiError::Unauthorized);
     }
-    let (token, expires_at) = auth::new_session(&mut tx, &id).await?;
+    let (token, expires_at) = auth::new_session(&state, &mut tx, &id, user.id).await?;
     tx.commit().await?;
     Ok(Json(RoomSession {
         room: room.summary,

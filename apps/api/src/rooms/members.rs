@@ -9,14 +9,22 @@ use axum::{
 };
 use serde::Deserialize;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use super::{decode_json, storage::edit_room};
-use crate::{auth::RoomAccess, ledger::Member};
+use crate::{auth::RoomAccess, ledger::Member, traq::TraqUser};
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MemberInput {
-    name: String,
+    traq_id: Uuid,
+}
+
+pub(super) fn find_user(users: &[TraqUser], id: Uuid) -> Result<&TraqUser, ApiError> {
+    users
+        .iter()
+        .find(|user| user.id == id)
+        .ok_or_else(|| ApiError::Validation("有効なtraQユーザーを選択してください".into()))
 }
 
 #[utoipa::path(post, path = "/rooms/{room_id}/members", tag = "members", request_body = MemberInput,
@@ -28,9 +36,11 @@ pub async fn add_member(
     body: Result<Json<MemberInput>, JsonRejection>,
 ) -> Result<(StatusCode, Json<Member>), ApiError> {
     let input = decode_json(body)?;
+    let users = state.traq.users().await?;
+    let user = find_user(&users, input.traq_id)?;
     let (mut tx, mut room) = edit_room(&state, &access.id).await?;
     room.ensure_editable()?;
-    let member = room.add_member(input.name)?;
+    let member = room.add_member(user)?;
     room.save(&mut tx).await?;
     tx.commit().await?;
     Ok((StatusCode::CREATED, Json(member)))
@@ -45,16 +55,28 @@ pub async fn update_member(
     body: Result<Json<MemberInput>, JsonRejection>,
 ) -> Result<Json<Member>, ApiError> {
     let input = decode_json(body)?;
+    let users = state.traq.users().await?;
+    let user = find_user(&users, input.traq_id)?;
     let id = access.entity()?;
     let (mut tx, mut room) = edit_room(&state, &access.id).await?;
     room.ensure_editable()?;
-    room.member_name(&input.name, Some(id))?;
+    room.ensure_member_available(user.id, Some(id))?;
     let member = room
         .members
         .iter_mut()
         .find(|member| member.id == id)
         .ok_or(ApiError::NotFound)?;
-    member.name = input.name;
+    if member.traq_id.is_some_and(|current| current != user.id)
+        && room
+            .records
+            .iter()
+            .any(|record| record.input.uses_member(id))
+    {
+        return Err(ApiError::Conflict(
+            "金銭記録に登場するメンバーは変更できません".into(),
+        ));
+    }
+    member.link_traq(user);
     let member = member.clone();
     room.save(&mut tx).await?;
     tx.commit().await?;
