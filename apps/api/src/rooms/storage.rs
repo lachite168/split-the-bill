@@ -1,0 +1,98 @@
+use crate::{
+    AppState,
+    error::ApiError,
+    ledger::{self, Ledger, MAX_MEMBERS, Member, Record},
+};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use sqlx::{Sqlite, SqliteConnection, Transaction};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+pub struct ArchiveEvent {
+    pub(super) archived: bool,
+    pub(super) at: DateTime<Utc>,
+}
+
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+pub struct RoomSummary {
+    pub(super) id: String,
+    pub(super) name: String,
+    pub(super) created_at: DateTime<Utc>,
+    pub(super) archived_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Room {
+    pub(super) summary: RoomSummary,
+    pub(super) members: Vec<Member>,
+    pub(super) records: Vec<Record>,
+    pub(super) archive_history: Vec<ArchiveEvent>,
+}
+
+impl Room {
+    pub(super) async fn load(db: &mut SqliteConnection, id: &str) -> Result<Self, ApiError> {
+        let data: String = sqlx::query_scalar("SELECT data FROM rooms WHERE id = ?")
+            .bind(id)
+            .fetch_optional(db)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+        Ok(serde_json::from_str(&data).map_err(anyhow::Error::from)?)
+    }
+
+    pub(super) fn ensure_editable(&self) -> Result<(), ApiError> {
+        if self.summary.archived_at.is_some() {
+            return Err(ApiError::Archived);
+        }
+        Ok(())
+    }
+
+    pub(super) async fn save(&self, db: &mut SqliteConnection) -> Result<(), ApiError> {
+        sqlx::query("UPDATE rooms SET data = ? WHERE id = ?")
+            .bind(serde_json::to_string(self).map_err(anyhow::Error::from)?)
+            .bind(&self.summary.id)
+            .execute(db)
+            .await?;
+        Ok(())
+    }
+
+    pub(super) fn ledger(&self) -> Result<Ledger, ApiError> {
+        ledger::calculate(&self.members, &self.records)
+    }
+
+    pub(super) fn member_name(&self, name: &str, except: Option<&str>) -> Result<(), ApiError> {
+        ledger::validate_text(name, "メンバー名", 32, true, false)?;
+        if self
+            .members
+            .iter()
+            .any(|member| member.name == name && Some(member.id.as_str()) != except)
+        {
+            return Err(ApiError::Conflict("同じ名前のメンバーがいます".into()));
+        }
+        Ok(())
+    }
+
+    pub(super) fn add_member(&mut self, name: String) -> Result<Member, ApiError> {
+        if self.members.len() >= MAX_MEMBERS {
+            return Err(ApiError::Validation("メンバーは最大100人です".into()));
+        }
+        self.member_name(&name, None)?;
+        let member = Member { id: new_id(), name };
+        self.members.push(member.clone());
+        Ok(member)
+    }
+}
+
+pub(super) fn new_id() -> String {
+    Uuid::now_v7().to_string()
+}
+
+pub(super) async fn edit_room(
+    state: &AppState,
+    id: &str,
+) -> Result<(Transaction<'static, Sqlite>, Room), ApiError> {
+    let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
+    let room = Room::load(&mut tx, id).await?;
+    Ok((tx, room))
+}

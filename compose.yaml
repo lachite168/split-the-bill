@@ -12,13 +12,7 @@ services:
       - sqlite-data:/data
     healthcheck:
       test:
-        [
-          'CMD',
-          'curl',
-          '--fail',
-          '--silent',
-          'http://localhost:3000/api/health',
-        ]
+        ['CMD', 'curl', '--fail', '--silent', 'http://localhost:3000/health']
       interval: 10s
       timeout: 3s
       retries: 5

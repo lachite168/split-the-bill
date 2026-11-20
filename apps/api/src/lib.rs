@@ -11,7 +11,7 @@ use serde::Serialize;
 use sqlx::SqlitePool;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::{OpenApi, ToSchema};
-use utoipa_swagger_ui::SwaggerUi;
+use utoipa_swagger_ui::{Config, SwaggerUi};
 #[derive(Clone)]
 pub struct AppState {
     pub db: SqlitePool,
@@ -20,7 +20,7 @@ pub struct AppState {
 pub struct Health {
     status: String,
 }
-#[utoipa::path(get, path = "/api/health", responses((status = 200, body = Health)), tag = "system")]
+#[utoipa::path(get, path = "/health", responses((status = 200, body = Health)), tag = "system")]
 async fn health(
     axum::extract::State(state): axum::extract::State<AppState>,
 ) -> Result<Json<Health>, error::ApiError> {
@@ -32,10 +32,11 @@ async fn health(
 #[derive(OpenApi)]
 #[openapi(
     info(title = "walican API", description = "Room-scoped access for shared expenses, refunds, and settlements."),
+    servers((url = "/api")),
     paths(
-        health, rooms::create, rooms::join, rooms::renew, rooms::get_room, rooms::summary,
-        rooms::settings, rooms::archive, rooms::add_member, rooms::update_member, rooms::delete_member,
-        rooms::add_record, rooms::update_record, rooms::delete_record
+        health, rooms::entry::create, rooms::entry::join, rooms::entry::renew, rooms::read::get_room, rooms::read::summary,
+        rooms::settings::settings, rooms::settings::archive, rooms::members::add_member, rooms::members::update_member, rooms::members::delete_member,
+        rooms::records::add_record, rooms::records::update_record, rooms::records::delete_record
     ),
     components(schemas(Health, error::ErrorBody)),
     modifiers(&Security)
@@ -58,9 +59,13 @@ impl utoipa::Modify for Security {
 }
 pub fn app(state: AppState, origin: &str) -> anyhow::Result<Router> {
     Ok(Router::new()
-        .route("/api/health", get(health))
+        .route("/health", get(health))
         .merge(rooms::routes())
-        .merge(SwaggerUi::new("/swagger-ui").url("/api/openapi.json", ApiDoc::openapi()))
+        .merge(
+            SwaggerUi::new("/swagger-ui")
+                .url("/openapi.json", ApiDoc::openapi())
+                .config(Config::new(["/api/openapi.json"])),
+        )
         .layer(
             CorsLayer::new()
                 .allow_origin(origin.parse::<HeaderValue>()?)
