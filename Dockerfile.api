@@ -4,13 +4,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends cmake && rm -rf
 WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY apps/api apps/api
-RUN cargo build --release --locked -p starter-api
+RUN cargo build --release --locked -p walican-api
 
 FROM debian:trixie-slim AS api
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 --create-home app && mkdir /data && chown app:app /data
 WORKDIR /app
-COPY --from=api-build /app/target/release/starter-api /usr/local/bin/starter-api
+COPY --from=api-build /app/target/release/walican-api /usr/local/bin/walican-api
 ENV HOST=0.0.0.0 PORT=3000 DATABASE_URL=sqlite:///data/app.db
 USER app
 EXPOSE 3000
-CMD ["starter-api"]
+CMD ["walican-api"]

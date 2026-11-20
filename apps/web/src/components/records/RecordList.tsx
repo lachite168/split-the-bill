@@ -1,15 +1,21 @@
+import { useState } from 'react';
 import {
   Box,
   Button,
   ButtonBase,
   Card,
   Divider,
+  ListItemIcon,
+  Menu,
+  MenuItem,
   Stack,
   Typography,
 } from '@mui/material';
 import {
   AddRounded,
   ChevronRightRounded,
+  ExpandMoreRounded,
+  PaymentsOutlined,
   ReceiptLongOutlined,
   ReplayRounded,
   SwapHorizRounded,
@@ -37,17 +43,73 @@ export function RecordsPanel({
 }: {
   view: RoomView;
   onOpen: (record: MoneyRecord) => void;
-  onAdd: () => void;
+  onAdd: (kind: MoneyRecord['input']['kind']) => void;
 }) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const archived = Boolean(view.room.archived_at);
+
+  function addOtherRecord(kind: 'refund' | 'settlement') {
+    setMenuAnchor(null);
+    onAdd(kind);
+  }
+
   return (
     <Card className="panel">
       <Stack direction="row" className="panel-header">
-        <Typography component="h2" variant="h6">
-          金銭記録
-        </Typography>
-        <Typography color="text.secondary" variant="body2">
-          {view.records.length}件
-        </Typography>
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'baseline' }}>
+          <Typography component="h2" variant="h6">
+            記録一覧
+          </Typography>
+          <Typography color="text.secondary" variant="body2">
+            {view.records.length}件
+          </Typography>
+        </Stack>
+        {!archived && (
+          <div className="record-actions">
+            <Button
+              variant="contained"
+              startIcon={<AddRounded />}
+              onClick={() => onAdd('expense')}
+            >
+              支出を追加
+            </Button>
+            <Button
+              variant="outlined"
+              endIcon={<ExpandMoreRounded />}
+              id="other-records-button"
+              aria-haspopup="menu"
+              aria-controls={menuAnchor ? 'other-records-menu' : undefined}
+              aria-expanded={Boolean(menuAnchor)}
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+            >
+              その他の記録
+            </Button>
+            <Menu
+              anchorEl={menuAnchor}
+              open={Boolean(menuAnchor)}
+              onClose={() => setMenuAnchor(null)}
+              slotProps={{
+                list: {
+                  id: 'other-records-menu',
+                  'aria-labelledby': 'other-records-button',
+                },
+              }}
+            >
+              <MenuItem onClick={() => addOtherRecord('refund')}>
+                <ListItemIcon>
+                  <ReplayRounded fontSize="small" />
+                </ListItemIcon>
+                返金を追加
+              </MenuItem>
+              <MenuItem onClick={() => addOtherRecord('settlement')}>
+                <ListItemIcon>
+                  <PaymentsOutlined fontSize="small" />
+                </ListItemIcon>
+                精算を記録
+              </MenuItem>
+            </Menu>
+          </div>
+        )}
       </Stack>
       {view.records.length ? (
         <Stack divider={<Divider />} className="panel-list">
@@ -107,10 +169,10 @@ export function RecordsPanel({
           <Typography component="h3" variant="subtitle1">
             まだ記録がありません
           </Typography>
-          {!view.room.archived_at && (
-            <Button startIcon={<AddRounded />} onClick={onAdd}>
-              支出を追加
-            </Button>
+          {!archived && (
+            <Typography color="text.secondary" variant="body2">
+              「支出を追加」から、誰が何にいくら立て替えたかを記録できます。
+            </Typography>
           )}
         </Box>
       )}

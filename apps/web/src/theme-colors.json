@@ -1,0 +1,36 @@
+{
+  "accent": "#2365de",
+  "onAccent": "#fff",
+  "light": {
+    "text": "#172540",
+    "muted": "#50617a",
+    "background": "#f4f7fc",
+    "surface": "#ffffff",
+    "line": "#dce4f0",
+    "control": "#8291aa",
+    "accentHover": "#194faf",
+    "tint": "#e9f1ff",
+    "hover": "#f0f5ff",
+    "amberBackground": "#fff0d7",
+    "amberText": "#755018",
+    "tealBackground": "#e4f3f0",
+    "tealText": "#215f59"
+  },
+  "dark": {
+    "primary": "#aacbff",
+    "text": "#f8faff",
+    "muted": "#d1dceb",
+    "background": "#090e18",
+    "surface": "#172235",
+    "line": "#495d79",
+    "outline": "#6b7e9d",
+    "control": "#94a7c5",
+    "accentHover": "#2c6ce6",
+    "tint": "#2d4675",
+    "hover": "#253955",
+    "amberBackground": "#463721",
+    "amberText": "#f5d49d",
+    "tealBackground": "#1d3b3c",
+    "tealText": "#a2dfd7"
+  }
+}

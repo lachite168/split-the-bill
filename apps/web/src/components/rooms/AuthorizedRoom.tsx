@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, CircularProgress, Stack } from '@mui/material';
+import {
+  Alert,
+  Button,
+  CircularProgress,
+  Stack,
+  Typography,
+} from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { ApiError, errorMessage, roomApi } from '@/api';
 import { useRooms } from '@/store';
@@ -83,7 +89,15 @@ export default function AuthorizedRoom({
             {errorMessage(error)}
           </Alert>
         ) : (
-          <CircularProgress size={28} aria-label="部屋を読み込み中" />
+          <Stack
+            direction="row"
+            spacing={1.5}
+            sx={{ alignItems: 'center' }}
+            role="status"
+          >
+            <CircularProgress size={22} aria-hidden="true" />
+            <Typography color="text.secondary">部屋を読み込み中…</Typography>
+          </Stack>
         )}
       </Stack>
     );

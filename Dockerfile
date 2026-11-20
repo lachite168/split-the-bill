@@ -5,7 +5,7 @@ COPY package.json package-lock.json .npmrc .node-version ./
 COPY apps/web/package.json apps/web/package.json
 RUN --mount=type=cache,target=/root/.npm node -e 'const version = require("node:fs").readFileSync(".node-version", "utf8").trim(); if (process.versions.node !== version) throw new Error("Node.js must match .node-version: " + version)' && npm ci
 COPY apps/web apps/web
-RUN npm run build --workspace @starter/web
+RUN npm run build:web
 
 FROM nginx:stable-alpine AS web
 COPY infra/nginx.conf /etc/nginx/conf.d/default.conf

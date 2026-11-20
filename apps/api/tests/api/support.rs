@@ -2,8 +2,8 @@ use axum::http::StatusCode;
 use axum_test::{TestResponse, TestServer};
 use serde_json::{Value, json};
 use sqlx::AnyPool;
-use starter_api::{AppState, app, database::Database};
 use uuid::Uuid;
+use walican_api::{AppState, app, database::Database};
 
 pub(super) async fn server() -> (TestServer, AnyPool) {
     let db = Database::connect("sqlite::memory:").await.unwrap();

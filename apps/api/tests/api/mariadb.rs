@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 use axum_test::TestServer;
 use serde_json::Value;
-use starter_api::{AppState, app, database::Database};
 use uuid::Uuid;
+use walican_api::{AppState, app, database::Database};
 
 use super::support::{create, member, settlement, view};
 

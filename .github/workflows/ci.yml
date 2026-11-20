@@ -61,7 +61,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - name: Test NeoShowcase MariaDB
-        run: cargo test --locked -p starter-api --test api neoshowcase_migrations_and_persistence -- --ignored
+        run: cargo test --locked -p walican-api --test api neoshowcase_migrations_and_persistence -- --ignored
         env:
           WALICAN_DATABASE: neoshowcase
           NS_MARIADB_DATABASE: walican_test
@@ -69,4 +69,4 @@ jobs:
           NS_MARIADB_PASSWORD: walican_test_password
           NS_MARIADB_HOSTNAME: 127.0.0.1
           NS_MARIADB_PORT: ${{ job.services.mariadb.ports[3306] }}
-      - run: cargo build --release --locked -p starter-api
+      - run: cargo build --release --locked -p walican-api

@@ -30,8 +30,14 @@ export default function App() {
     window.addEventListener('storage', syncRooms);
     return () => window.removeEventListener('storage', syncRooms);
   }, []);
+  const themeAction =
+    mode === 'light' ? 'ダークモードに切り替え' : 'ライトモードに切り替え';
+
   return (
     <Box className="app-shell">
+      <a href="#main-content" className="skip-link">
+        本文へ移動
+      </a>
       <Box component="header" className="app-header">
         <Container maxWidth="lg">
           <Stack direction="row" className="header-inner">
@@ -47,8 +53,8 @@ export default function App() {
               </span>
               walican
             </Link>
-            <Tooltip title={mode === 'light' ? 'ダークモード' : 'ライトモード'}>
-              <IconButton onClick={toggle} aria-label="テーマを切り替え">
+            <Tooltip title={themeAction}>
+              <IconButton onClick={toggle} aria-label={themeAction}>
                 {mode === 'light' ? (
                   <DarkModeOutlined />
                 ) : (
@@ -59,7 +65,13 @@ export default function App() {
           </Stack>
         </Container>
       </Box>
-      <Container component="main" maxWidth="lg" className="app-main">
+      <Container
+        component="main"
+        id="main-content"
+        tabIndex={-1}
+        maxWidth="lg"
+        className="app-main"
+      >
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/rooms/:id" element={<Room />} />

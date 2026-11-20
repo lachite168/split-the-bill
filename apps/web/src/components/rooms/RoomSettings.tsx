@@ -42,7 +42,7 @@ export default function RoomSettings({
             disabled={archived}
             onClick={editSettings}
           >
-            編集
+            部屋情報を編集
           </Button>
         </Stack>
         <Box component="dl" className="property-list">
@@ -78,7 +78,7 @@ export default function RoomSettings({
             disabled={archived || view.members.length >= 100}
             onClick={() => editMember()}
           >
-            追加
+            メンバーを追加
           </Button>
         </Stack>
         <Stack divider={<Divider />} className="panel-list">
@@ -113,7 +113,7 @@ export default function RoomSettings({
             startIcon={archived ? <UnarchiveOutlined /> : <ArchiveOutlined />}
             onClick={archive}
           >
-            {archived ? '解除' : 'アーカイブ'}
+            {archived ? 'アーカイブ解除' : 'アーカイブする'}
           </Button>
         </Stack>
         {view.archive_history.length ? (
