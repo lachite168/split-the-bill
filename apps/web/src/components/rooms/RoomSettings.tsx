@@ -12,10 +12,10 @@ import {
   AddRounded,
   ArchiveOutlined,
   EditOutlined,
-  PersonOutlineRounded,
   UnarchiveOutlined,
 } from '@mui/icons-material';
 import type { Member, RoomView } from '@/api';
+import TraqAvatar from '@/components/TraqAvatar';
 import { dateTime } from '@/lib/format';
 
 export default function RoomSettings({
@@ -84,9 +84,19 @@ export default function RoomSettings({
         <Stack divider={<Divider />} className="panel-list">
           {view.members.map((member) => (
             <Stack key={member.id} direction="row" className="list-row">
-              <PersonOutlineRounded fontSize="small" color="action" />
+              <TraqAvatar username={member.traq_name} />
               <Typography sx={{ flex: 1, overflowWrap: 'anywhere' }}>
                 {member.name}
+                {member.traq_name && (
+                  <Typography
+                    component="span"
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ ml: 1 }}
+                  >
+                    @{member.traq_name}
+                  </Typography>
+                )}
               </Typography>
               <Tooltip title="メンバーを編集">
                 <span>

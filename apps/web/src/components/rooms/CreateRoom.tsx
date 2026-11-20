@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { api, errorMessage, type Session } from '@/api';
+import { api, errorMessage, type Session, type TraqUser } from '@/api';
 import {
   Alert,
+  Autocomplete,
   Button,
   Dialog,
   DialogActions,
@@ -12,50 +13,44 @@ import {
   IconButton,
   Stack,
   TextField,
-  Typography,
 } from '@mui/material';
-import { AddRounded, CloseRounded, RefreshRounded } from '@mui/icons-material';
+import { RefreshRounded } from '@mui/icons-material';
 import {
   roomCodeHelp as codeHelp,
   generateRoomId,
   roomCode,
   textWithin,
 } from '@/lib/format';
+import {
+  filterTraqUsers,
+  TraqUserOption,
+  traqLabel,
+  useTraqUsers,
+} from './TraqUserPicker';
 
 type Props = { onClose: () => void; onEnter: (session: Session) => void };
-
-interface NameField {
-  key: number;
-  value: string;
-}
 
 export function CreateRoom({ onClose, onEnter }: Props) {
   const [name, setName] = useState('');
   const [id, setId] = useState(generateRoomId);
   const [password, setPassword] = useState('');
-  const [members, setMembers] = useState<NameField[]>([
-    { key: 1, value: '' },
-    { key: 2, value: '' },
-  ]);
-  const [nextKey, setNextKey] = useState(3);
+  const [members, setMembers] = useState<TraqUser[]>([]);
+  const users = useTraqUsers();
   const create = useMutation({
     mutationFn: () => {
-      const names = members
-        .map((member) => member.value)
-        .filter((value) => value !== '');
       if (!textWithin(name, 32, true))
         throw new Error('部屋名は1〜32文字で入力してください');
       if (!roomCode.test(id))
         throw new Error(`部屋IDは${codeHelp}で入力してください`);
       if (!roomCode.test(password))
         throw new Error(`パスワードは${codeHelp}で入力してください`);
-      if (!names.length) throw new Error('メンバーを1人以上入力してください');
-      if (names.some((value) => !textWithin(value, 32, true))) {
-        throw new Error('メンバー名は1〜32文字で入力してください');
-      }
-      if (new Set(names).size !== names.length)
-        throw new Error('同じ名前のメンバーがいます');
-      return api.create({ id, name, password, members: names });
+      if (!members.length) throw new Error('メンバーを1人以上選択してください');
+      return api.create({
+        id,
+        name,
+        password,
+        members: members.map((member) => member.id),
+      });
     },
     onSuccess: onEnter,
   });
@@ -119,62 +114,38 @@ export function CreateRoom({ onClose, onEnter }: Props) {
               helperText={codeHelp}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <Stack spacing={1.25}>
-              <Typography component="h3" variant="subtitle2">
-                メンバー
-              </Typography>
-              {members.map((member, index) => (
-                <Stack
-                  key={member.key}
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: 'center' }}
-                >
-                  <TextField
-                    label={`メンバー ${index + 1}`}
-                    value={member.value}
-                    fullWidth
-                    size="small"
-                    onChange={(event) =>
-                      setMembers((values) =>
-                        values.map((value) =>
-                          value.key === member.key
-                            ? { ...value, value: event.target.value }
-                            : value,
-                        ),
-                      )
-                    }
-                  />
-                  <IconButton
-                    type="button"
-                    disabled={members.length === 1}
-                    aria-label={`メンバー ${index + 1} の欄を削除`}
-                    onClick={() =>
-                      setMembers((values) =>
-                        values.filter((value) => value.key !== member.key),
-                      )
-                    }
-                  >
-                    <CloseRounded fontSize="small" />
-                  </IconButton>
-                </Stack>
-              ))}
-              <Button
-                type="button"
-                startIcon={<AddRounded />}
-                disabled={members.length >= 100}
-                sx={{ alignSelf: 'flex-start' }}
-                onClick={() => {
-                  setMembers((values) => [
-                    ...values,
-                    { key: nextKey, value: '' },
-                  ]);
-                  setNextKey((key) => key + 1);
-                }}
-              >
-                メンバーの入力欄を追加
-              </Button>
-            </Stack>
+            <Autocomplete
+              multiple
+              filterSelectedOptions
+              filterOptions={filterTraqUsers}
+              options={users.data ?? []}
+              value={members}
+              onChange={(_, values) => setMembers(values)}
+              getOptionDisabled={() => members.length >= 100}
+              getOptionLabel={traqLabel}
+              getOptionKey={(user) => user.id}
+              isOptionEqualToValue={(user, value) => user.id === value.id}
+              loading={users.isPending}
+              loadingText="読み込み中…"
+              noOptionsText="ユーザーが見つかりません"
+              renderOption={({ key, ...props }, user) => (
+                <li key={key} {...props}>
+                  <TraqUserOption user={user} />
+                </li>
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="メンバー"
+                  error={users.isError}
+                  helperText={
+                    users.error
+                      ? errorMessage(users.error)
+                      : 'traQの表示名またはユーザー名で検索'
+                  }
+                />
+              )}
+            />
           </Stack>
         </DialogContent>
         <DialogActions>

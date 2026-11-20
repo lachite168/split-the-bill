@@ -2,6 +2,7 @@ use crate::{
     AppState,
     error::ApiError,
     ledger::{self, Ledger, MAX_MEMBERS, Member, Record},
+    traq::TraqUser,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -70,24 +71,33 @@ impl Room {
         ledger::calculate(&self.members, &self.records)
     }
 
-    pub(super) fn member_name(&self, name: &str, except: Option<&str>) -> Result<(), ApiError> {
-        ledger::validate_text(name, "メンバー名", 32, true, false)?;
+    pub(super) fn ensure_member_available(
+        &self,
+        traq_id: Uuid,
+        except: Option<&str>,
+    ) -> Result<(), ApiError> {
         if self
             .members
             .iter()
-            .any(|member| member.name == name && Some(member.id.as_str()) != except)
+            .any(|member| member.traq_id == Some(traq_id) && Some(member.id.as_str()) != except)
         {
-            return Err(ApiError::Conflict("同じ名前のメンバーがいます".into()));
+            return Err(ApiError::Conflict("このtraQユーザーは登録済みです".into()));
         }
         Ok(())
     }
 
-    pub(super) fn add_member(&mut self, name: String) -> Result<Member, ApiError> {
+    pub(super) fn add_member(&mut self, user: &TraqUser) -> Result<Member, ApiError> {
         if self.members.len() >= MAX_MEMBERS {
             return Err(ApiError::Validation("メンバーは最大100人です".into()));
         }
-        self.member_name(&name, None)?;
-        let member = Member { id: new_id(), name };
+        self.ensure_member_available(user.id, None)?;
+        let mut member = Member {
+            id: new_id(),
+            name: String::new(),
+            traq_id: None,
+            traq_name: None,
+        };
+        member.link_traq(user);
         self.members.push(member.clone());
         Ok(member)
     }

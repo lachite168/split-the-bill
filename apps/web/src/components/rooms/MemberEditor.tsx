@@ -8,13 +8,13 @@ import {
   DialogContent,
   DialogTitle,
   Stack,
-  TextField,
 } from '@mui/material';
-import { errorMessage, type Member } from '@/api';
-import { textWithin } from '@/lib/format';
+import { errorMessage, type Member, type TraqUser } from '@/api';
+import { TraqUserPicker } from './TraqUserPicker';
 
 export function MemberEditor({
   member,
+  members,
   archived,
   save,
   onClose,
@@ -22,18 +22,27 @@ export function MemberEditor({
   onDelete,
 }: {
   member?: Member;
+  members: Member[];
   archived: boolean;
-  save: (name: string, id?: string) => Promise<unknown>;
+  save: (traqId: string, id?: string) => Promise<unknown>;
   onClose: () => void;
   onDone: () => void;
   onDelete?: () => void;
 }) {
-  const [name, setName] = useState(member?.name ?? '');
+  const [selected, setSelected] = useState<TraqUser | null>(() =>
+    member?.traq_id && member.traq_name
+      ? { id: member.traq_id, name: member.traq_name, displayName: member.name }
+      : null,
+  );
+  const excluded = new Set(
+    members.flatMap((other) =>
+      other.id !== member?.id && other.traq_id ? [other.traq_id] : [],
+    ),
+  );
   const mutation = useMutation({
     mutationFn: () => {
-      if (!textWithin(name, 32, true))
-        throw new Error('メンバー名は1〜32文字で入力してください');
-      return save(name, member?.id);
+      if (!selected) throw new Error('traQユーザーを選択してください');
+      return save(selected.id, member?.id);
     },
     onSuccess: onDone,
   });
@@ -64,12 +73,10 @@ export function MemberEditor({
             {mutation.isError && (
               <Alert severity="error">{errorMessage(mutation.error)}</Alert>
             )}
-            <TextField
-              label="メンバー名"
-              autoFocus
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
+            <TraqUserPicker
+              selected={selected}
+              onChange={setSelected}
+              excluded={excluded}
             />
           </Stack>
         </DialogContent>
@@ -91,7 +98,7 @@ export function MemberEditor({
           <Button
             type="submit"
             variant="contained"
-            disabled={archived || mutation.isPending}
+            disabled={archived || mutation.isPending || !selected}
           >
             {mutation.isPending ? '保存中…' : '保存する'}
           </Button>

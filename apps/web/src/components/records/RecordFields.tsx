@@ -7,6 +7,7 @@ import {
   ToggleButtonGroup,
 } from '@mui/material';
 import type { Member, PaymentMethod } from '@/api';
+import TraqAvatar from '@/components/TraqAvatar';
 import { paymentLabels, yen } from '@/lib/format';
 import AllocationFields from './AllocationFields';
 import type { EditorTarget, RecordDraft } from './useRecordDraft';
@@ -39,7 +40,13 @@ function MemberField({
       </MenuItem>
       {members.map((member) => (
         <MenuItem key={member.id} value={member.id}>
-          {member.name}
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <TraqAvatar username={member.traq_name} size={24} />
+            <span>
+              {member.name}
+              {member.traq_name && ` (@${member.traq_name})`}
+            </span>
+          </Stack>
         </MenuItem>
       ))}
     </TextField>

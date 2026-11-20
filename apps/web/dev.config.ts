@@ -8,3 +8,11 @@ export function getApiProxyTarget(mode: string) {
   const env = loadEnv(mode, workspaceRoot, ['API_PROXY_TARGET', 'PORT']);
   return env['API_PROXY_TARGET'] || `http://127.0.0.1:${env['PORT'] || '3000'}`;
 }
+
+export function getTraqClient(mode: string) {
+  const env = loadEnv(mode, workspaceRoot, 'TRAQ_CLIENT_');
+  return {
+    id: env['TRAQ_CLIENT_ID'],
+    secret: env['TRAQ_CLIENT_SECRET'],
+  };
+}

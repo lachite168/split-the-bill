@@ -1,4 +1,4 @@
-use super::support::{add, add_record, create, member, server, settlement, view};
+use super::support::{add, add_record, create, member, server, settlement, traq_id, view};
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -86,7 +86,7 @@ async fn refunds_retain_their_allocations_and_detach_from_deleted_expenses() {
     server
         .post("/rooms/test-room/members")
         .add_header("authorization", &token)
-        .json(&json!({ "name": "C" }))
+        .json(&json!({ "traq_id": traq_id("C") }))
         .await
         .assert_status(StatusCode::CREATED);
     let path = format!("/rooms/test-room/records/{id}");

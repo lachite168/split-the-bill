@@ -1,4 +1,4 @@
-use crate::{AppState, error::ApiError};
+use crate::{AppState, error::ApiError, rooms::history, traq::TraqUser};
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
     password_hash::{
@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::AnyConnection;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 #[derive(Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
@@ -80,7 +81,11 @@ pub async fn verify_password(password: String, hash: Option<String>) -> Result<(
     }
 }
 
-fn token_hash(token: &str) -> String {
+pub fn valid_token(token: &str) -> bool {
+    token.len() == 64 && token.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+pub fn token_hash(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
 
@@ -89,8 +94,10 @@ fn expires_at(now: DateTime<Utc>) -> DateTime<Utc> {
 }
 
 pub async fn new_session(
+    state: &AppState,
     db: &mut AnyConnection,
     room_id: &str,
+    user: Uuid,
 ) -> Result<(String, DateTime<Utc>), ApiError> {
     let mut bytes = [0_u8; 32];
     OsRng
@@ -104,12 +111,23 @@ pub async fn new_session(
         .bind(now.timestamp())
         .execute(&mut *db)
         .await?;
-    sqlx::query("INSERT INTO room_sessions (token_hash, room_id, expires_at) VALUES (?, ?, ?)")
+    sqlx::query("INSERT INTO room_sessions (token_hash, room_id, expires_at, traq_user_id) VALUES (?, ?, ?, ?)")
         .bind(token_hash(&token))
         .bind(room_id)
         .bind(expiry.timestamp())
+        .bind(user.to_string())
         .execute(&mut *db)
         .await?;
+    history::remember(
+        &state.db,
+        db,
+        user,
+        room_id,
+        now.timestamp(),
+        expiry.timestamp(),
+        None,
+    )
+    .await?;
     Ok((token, expiry))
 }
 
@@ -122,7 +140,8 @@ pub struct RoomPath {
 pub struct RoomAccess {
     pub id: String,
     pub entity_id: Option<String>,
-    hash: String,
+    hash: Option<String>,
+    user: Uuid,
 }
 
 impl FromRequestParts<AppState> for RoomAccess {
@@ -136,23 +155,36 @@ impl FromRequestParts<AppState> for RoomAccess {
             .await
             .map_err(|_| ApiError::NotFound)?;
         let id = normalize_room_id(&path.room_id)?;
-        let authorization = parts
+        let user = parts
+            .extensions
+            .get::<TraqUser>()
+            .ok_or(ApiError::TraqLoginRequired)?
+            .id;
+        let hash = parts
             .headers
             .get(AUTHORIZATION)
-            .and_then(|header| header.to_str().ok())
-            .and_then(|header| header.split_once(' '))
-            .filter(|(scheme, token)| scheme.eq_ignore_ascii_case("bearer") && token.len() == 64)
-            .map(|(_, token)| token)
-            .ok_or(ApiError::Unauthorized)?;
-        let hash = token_hash(authorization);
-        let valid = sqlx::query(
-            "SELECT 1 FROM room_sessions WHERE token_hash = ? AND room_id = ? AND expires_at > ?",
-        )
-        .bind(&hash)
-        .bind(&id)
-        .bind(Utc::now().timestamp())
-        .fetch_optional(state.db.pool())
-        .await?;
+            .map(|header| {
+                let token = header
+                    .to_str()
+                    .ok()
+                    .and_then(|header| header.split_once(' '))
+                    .filter(|(scheme, token)| {
+                        scheme.eq_ignore_ascii_case("bearer") && valid_token(token)
+                    })
+                    .map(|(_, token)| token)
+                    .ok_or(ApiError::Unauthorized)?;
+                Ok::<_, ApiError>(token_hash(token))
+            })
+            .transpose()?;
+        let now = Utc::now().timestamp();
+        let valid = match &hash {
+            Some(hash) => sqlx::query(
+                "SELECT 1 FROM room_sessions WHERE token_hash = ? AND traq_user_id = ? AND room_id = ? AND expires_at > ?",
+            ).bind(hash).bind(user.to_string()).bind(&id).bind(now).fetch_optional(state.db.pool()).await?,
+            None => sqlx::query(
+                "SELECT 1 FROM user_room_history WHERE traq_user_id = ? AND room_id = ? AND expires_at > ?",
+            ).bind(user.to_string()).bind(&id).bind(now).fetch_optional(state.db.pool()).await?,
+        };
         if valid.is_none() {
             return Err(ApiError::Unauthorized);
         }
@@ -160,6 +192,7 @@ impl FromRequestParts<AppState> for RoomAccess {
             id,
             entity_id: path.entity_id,
             hash,
+            user,
         })
     }
 }
@@ -172,16 +205,31 @@ impl RoomAccess {
     pub async fn renew(&self, state: &AppState) -> Result<SessionExpiry, ApiError> {
         let now = Utc::now();
         let deadline = expires_at(now).timestamp();
+        let user = self.user.to_string();
         let mut tx = state.db.begin_write().await?;
-        sqlx::query("UPDATE room_sessions SET expires_at = ? WHERE token_hash = ? AND room_id = ? AND expires_at > ? AND expires_at < ?")
-            .bind(deadline).bind(&self.hash).bind(&self.id).bind(now.timestamp()).bind(deadline)
-            .execute(&mut *tx).await?;
-        let expires_at: i64 = sqlx::query_scalar(
-            "SELECT expires_at FROM room_sessions WHERE token_hash = ? AND room_id = ? AND expires_at > ?",
-        ).bind(&self.hash).bind(&self.id).bind(now.timestamp())
-            .fetch_optional(&mut *tx).await?.ok_or(ApiError::Unauthorized)?;
+        let active: Option<i64> = if let Some(hash) = &self.hash {
+            sqlx::query("UPDATE room_sessions SET expires_at = ? WHERE token_hash = ? AND traq_user_id = ? AND room_id = ? AND expires_at > ? AND expires_at < ?")
+                .bind(deadline).bind(hash).bind(&user).bind(&self.id).bind(now.timestamp()).bind(deadline)
+                .execute(&mut *tx).await?;
+            sqlx::query_scalar("SELECT expires_at FROM room_sessions WHERE token_hash = ? AND traq_user_id = ? AND room_id = ? AND expires_at > ?")
+                .bind(hash).bind(&user).bind(&self.id).bind(now.timestamp()).fetch_optional(&mut *tx).await?
+        } else {
+            sqlx::query_scalar("SELECT expires_at FROM user_room_history WHERE traq_user_id = ? AND room_id = ? AND expires_at > ?")
+                .bind(&user).bind(&self.id).bind(now.timestamp()).fetch_optional(&mut *tx).await?
+        };
+        let expires = active.ok_or(ApiError::Unauthorized)?.max(deadline);
+        history::remember(
+            &state.db,
+            &mut tx,
+            self.user,
+            &self.id,
+            now.timestamp(),
+            expires,
+            None,
+        )
+        .await?;
         tx.commit().await?;
-        let expires_at = DateTime::from_timestamp(expires_at, 0)
+        let expires_at = DateTime::from_timestamp(expires, 0)
             .ok_or_else(|| anyhow::anyhow!("invalid session timestamp"))?;
         Ok(SessionExpiry { expires_at })
     }

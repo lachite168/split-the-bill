@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile.api
     environment:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      TRAQ_BOT_TOKEN: ${TRAQ_BOT_TOKEN:-}
       RUST_LOG: ${RUST_LOG:-walican_api=info,tower_http=info}
     ports:
       - '127.0.0.1:3000:3000'

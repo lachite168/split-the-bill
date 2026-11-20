@@ -1,5 +1,6 @@
-import { Avatar, Card, Divider, Stack, Typography } from '@mui/material';
+import { Card, Divider, Stack, Typography } from '@mui/material';
 import type { RoomView } from '@/api';
+import TraqAvatar from '@/components/TraqAvatar';
 import { exactYen, roundYen, yen } from '@/lib/format';
 import { memberName } from '@/lib/members';
 
@@ -14,13 +15,14 @@ export function Balances({ view }: { view: RoomView }) {
       <Stack divider={<Divider />} className="panel-list">
         {view.ledger.balances.map(({ member_id, amount }) => {
           const name = memberName(view.members, member_id);
+          const username = view.members.find(
+            (member) => member.id === member_id,
+          )?.traq_name;
           const rounded = roundYen(amount);
           const sign = Math.sign(amount.whole || amount.numerator);
           return (
             <Stack key={member_id} direction="row" className="list-row">
-              <Avatar className="member-avatar" aria-hidden="true">
-                {Array.from(name)[0]}
-              </Avatar>
+              <TraqAvatar username={username} />
               <Typography
                 sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
               >

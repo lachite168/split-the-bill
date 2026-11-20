@@ -8,59 +8,40 @@ import {
   Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import { ApiError, errorMessage, roomApi } from '@/api';
-import { useRooms } from '@/store';
+import { ApiError, errorMessage, roomApi, roomHistoryKey } from '@/api';
 import BackLink from './RoomBackLink';
 import RoomDashboard from './RoomDashboard';
 import RoomDialogs, { type DialogState } from './RoomDialogs';
 
 export default function AuthorizedRoom({
   id,
-  token,
+  onExpired,
 }: {
   id: string;
-  token: string;
+  onExpired: () => void;
 }) {
-  const access = roomApi(id, token);
+  const access = roomApi(id);
   const client = useQueryClient();
-  const queryKey = ['room', id, token];
+  const queryKey = ['room', id];
   const { enqueueSnackbar } = useSnackbar();
   const [dialog, setDialog] = useState<DialogState | null>(null);
 
-  const opening = useQuery({
-    queryKey: ['open-room', id, token],
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    queryFn: async ({ signal }) => {
-      const { expires_at } = await access.renew(signal);
-      useRooms.getState().reopen(id, token, expires_at);
-      return true;
-    },
-  });
   const room = useQuery({
     queryKey,
     queryFn: ({ signal }) => access.view(signal),
-    enabled: opening.isSuccess,
     staleTime: 0,
     refetchInterval: 4_000,
   });
-  const error = opening.error ?? room.error;
+  const error = room.error;
+  const expired = error instanceof ApiError && error.code === 'unauthorized';
   useEffect(() => {
-    if (error instanceof ApiError && error.status === 401)
-      useRooms.getState().expire(id, token);
-  }, [error, id, token]);
-
-  const summary = room.data?.room;
-  useEffect(() => {
-    if (summary) useRooms.getState().remember(summary);
-  }, [summary]);
+    if (expired) onExpired();
+  }, [expired, onExpired]);
 
   function saved(message: string, warnings: string[] = []) {
     setDialog(null);
     void client.invalidateQueries({ queryKey });
-    void client.invalidateQueries({ queryKey: ['room-summary', id, token] });
+    void client.invalidateQueries({ queryKey: roomHistoryKey });
     enqueueSnackbar(message, { variant: 'success' });
     warnings.forEach((warning) =>
       enqueueSnackbar(warning, { variant: 'warning', autoHideDuration: 6500 }),
@@ -68,7 +49,7 @@ export default function AuthorizedRoom({
   }
 
   const view = room.data;
-  if (!opening.isSuccess || !view) {
+  if (!view || expired) {
     return (
       <Stack spacing={2}>
         <BackLink />
@@ -76,12 +57,7 @@ export default function AuthorizedRoom({
           <Alert
             severity="error"
             action={
-              <Button
-                color="inherit"
-                onClick={() =>
-                  void (opening.isError ? opening.refetch() : room.refetch())
-                }
-              >
+              <Button color="inherit" onClick={() => void room.refetch()}>
                 再試行
               </Button>
             }

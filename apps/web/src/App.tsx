@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { Link as RouterLink, Route, Routes } from 'react-router-dom';
 import {
   Alert,
@@ -17,19 +16,12 @@ import {
 } from '@mui/icons-material';
 import Home from '@/pages/Home';
 import Room from '@/pages/Room';
-import { usePreferences, useRooms } from '@/store';
+import { usePreferences } from '@/store';
+import type { TraqUser } from '@/api';
+import TraqAvatar from '@/components/TraqAvatar';
 
-export default function App() {
+export default function App({ user }: { user: TraqUser }) {
   const { mode, toggle } = usePreferences();
-  useEffect(() => {
-    function syncRooms(event: StorageEvent) {
-      if (event.key === useRooms.persist.getOptions().name && event.newValue) {
-        void useRooms.persist.rehydrate();
-      }
-    }
-    window.addEventListener('storage', syncRooms);
-    return () => window.removeEventListener('storage', syncRooms);
-  }, []);
   const themeAction =
     mode === 'light' ? 'ダークモードに切り替え' : 'ライトモードに切り替え';
 
@@ -53,15 +45,32 @@ export default function App() {
               </span>
               walican
             </Link>
-            <Tooltip title={themeAction}>
-              <IconButton onClick={toggle} aria-label={themeAction}>
-                {mode === 'light' ? (
-                  <DarkModeOutlined />
-                ) : (
-                  <LightModeOutlined />
-                )}
-              </IconButton>
-            </Tooltip>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Tooltip title={`@${user.name}`}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: 'center' }}
+                >
+                  <TraqAvatar username={user.name} />
+                  <Typography
+                    variant="body2"
+                    sx={{ display: { xs: 'none', sm: 'block' } }}
+                  >
+                    {user.displayName.trim() || user.name}
+                  </Typography>
+                </Stack>
+              </Tooltip>
+              <Tooltip title={themeAction}>
+                <IconButton onClick={toggle} aria-label={themeAction}>
+                  {mode === 'light' ? (
+                    <DarkModeOutlined />
+                  ) : (
+                    <LightModeOutlined />
+                  )}
+                </IconButton>
+              </Tooltip>
+            </Stack>
           </Stack>
         </Container>
       </Box>
@@ -73,7 +82,7 @@ export default function App() {
         className="app-main"
       >
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home userId={user.id} />} />
           <Route path="/rooms/:id" element={<Room />} />
           <Route
             path="*"

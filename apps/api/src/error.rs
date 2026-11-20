@@ -11,6 +11,12 @@ pub enum ApiError {
     Validation(String),
     #[error("部屋IDまたはパスワードを確認してください。入室状態が切れた場合は入り直してください")]
     Unauthorized,
+    #[error("traQアカウントでログインしてください")]
+    TraqLoginRequired,
+    #[error("traQ連携が未設定です。APIにTRAQ_BOT_TOKENを設定してください")]
+    TraqNotConfigured,
+    #[error("traQのユーザー情報を取得できません。時間をおいてもう一度お試しください")]
+    TraqUnavailable,
     #[error("対象が見つかりません")]
     NotFound,
     #[error("{0}")]
@@ -34,6 +40,9 @@ impl IntoResponse for ApiError {
         let (status, code) = match &self {
             Self::Validation(_) => (StatusCode::BAD_REQUEST, "validation_error"),
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
+            Self::TraqLoginRequired => (StatusCode::UNAUTHORIZED, "traq_login_required"),
+            Self::TraqNotConfigured => (StatusCode::SERVICE_UNAVAILABLE, "traq_not_configured"),
+            Self::TraqUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "traq_unavailable"),
             Self::NotFound => (StatusCode::NOT_FOUND, "not_found"),
             Self::Conflict(_) => (StatusCode::CONFLICT, "conflict"),
             Self::Archived => (StatusCode::CONFLICT, "room_archived"),
@@ -42,7 +51,7 @@ impl IntoResponse for ApiError {
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal_error")
             }
         };
-        let message = if status.is_server_error() {
+        let message = if status == StatusCode::INTERNAL_SERVER_ERROR {
             tracing::error!(error = ?self, "Request failed");
             "サーバーエラーが発生しました".into()
         } else {

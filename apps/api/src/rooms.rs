@@ -1,4 +1,5 @@
 pub mod entry;
+pub mod history;
 pub mod members;
 pub mod read;
 pub mod records;
@@ -9,9 +10,6 @@ use crate::{AppState, error::ApiError};
 use axum::{
     Json, Router,
     extract::rejection::JsonRejection,
-    http::header,
-    middleware::{self, Next},
-    response::Response,
     routing::{get, post, put},
 };
 
@@ -25,6 +23,8 @@ fn decode_json<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, ApiError> {
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/rooms", post(entry::create))
+        .route("/me/rooms", get(history::list))
+        .route("/me/rooms/import", post(history::import))
         .route("/rooms/{room_id}", get(read::get_room))
         .route("/rooms/{room_id}/join", post(entry::join))
         .route("/rooms/{room_id}/session/renew", post(entry::renew))
@@ -41,14 +41,4 @@ pub fn routes() -> Router<AppState> {
             "/rooms/{room_id}/records/{entity_id}",
             put(records::update_record).delete(records::delete_record),
         )
-        .layer(middleware::from_fn(no_store))
-}
-
-async fn no_store(request: axum::extract::Request, next: Next) -> Response {
-    let mut response = next.run(request).await;
-    response.headers_mut().insert(
-        header::CACHE_CONTROL,
-        header::HeaderValue::from_static("no-store"),
-    );
-    response
 }

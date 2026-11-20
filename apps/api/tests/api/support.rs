@@ -3,20 +3,62 @@ use axum_test::{TestResponse, TestServer};
 use serde_json::{Value, json};
 use sqlx::AnyPool;
 use uuid::Uuid;
-use walican_api::{AppState, app, database::Database};
+use walican_api::{
+    AppState, app,
+    database::Database,
+    traq::{TraqDirectory, TraqUser},
+};
+
+const USERS: &[(&str, &str)] = &[
+    ("test-user", "Test"),
+    ("other-user", "Other"),
+    ("a", "A"),
+    ("b", "B"),
+    ("c", "C"),
+    ("d", "D"),
+    ("x", "X"),
+    ("taro", "太郎"),
+    ("hanako", "花子"),
+];
+
+pub(super) fn traq_id(label: &str) -> Uuid {
+    Uuid::from_u128(
+        USERS
+            .iter()
+            .position(|(_, display)| *display == label)
+            .unwrap() as u128
+            + 1,
+    )
+}
 
 pub(super) async fn server() -> (TestServer, AnyPool) {
     let db = Database::connect("sqlite::memory:").await.unwrap();
     let pool = db.pool().clone();
-    let router = app(AppState { db }, "http://localhost:5173").unwrap();
-    (TestServer::new(router), pool)
+    (authenticated_server(db, "http://localhost:5173"), pool)
+}
+
+pub(super) fn authenticated_server(db: Database, origin: &str) -> TestServer {
+    let traq = TraqDirectory::fixed(
+        USERS
+            .iter()
+            .map(|(name, label)| TraqUser {
+                id: traq_id(label),
+                name: (*name).into(),
+                display_name: (*label).into(),
+            })
+            .collect(),
+    );
+    let mut server = TestServer::new(app(AppState { db, traq }, origin).unwrap());
+    server.add_header("x-forwarded-user", "test-user");
+    server
 }
 
 pub(super) async fn create(server: &TestServer, id: &str, names: &[&str]) -> String {
+    let ids: Vec<_> = names.iter().map(|name| traq_id(name)).collect();
     let response = server
         .post("/rooms")
         .json(&json!({
-            "id": id, "name": "旅行", "password": "Room_2026", "members": names
+            "id": id, "name": "旅行", "password": "Room_2026", "members": ids
         }))
         .await;
     response.assert_status(StatusCode::CREATED);
