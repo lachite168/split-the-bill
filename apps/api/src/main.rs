@@ -1,5 +1,5 @@
-use starter_api::{AppState, app, database::Database};
 use tracing_subscriber::EnvFilter;
+use walican_api::{AppState, app, database::Database};
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();

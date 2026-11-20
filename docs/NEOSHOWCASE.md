@@ -41,7 +41,7 @@
 | `HOST`             | `0.0.0.0`                                  |
 | `PORT`             | `3000`                                     |
 | `CORS_ORIGIN`      | `https://stb.trap.show`                    |
-| `RUST_LOG`         | `starter_api=info,tower_http=info`（任意） |
+| `RUST_LOG`         | `walican_api=info,tower_http=info`（任意） |
 
 NeoShowcase が設定する `NS_MARIADB_HOSTNAME`、`NS_MARIADB_PORT`、`NS_MARIADB_DATABASE`、`NS_MARIADB_USER`、`NS_MARIADB_PASSWORD` をそのまま使います。起動時に MariaDB のマイグレーションを適用します。接続先が不足している場合は起動エラーになります。
 

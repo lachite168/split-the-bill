@@ -53,7 +53,7 @@
 }
 
 .room-tabs {
-  border: 1px solid var(--walican-line);
+  border: 1px solid var(--walican-outline);
   border-radius: 12px;
   background: var(--walican-surface);
 }
@@ -65,7 +65,10 @@
   font-size: 0.9375rem;
 }
 
-.room-tabs .MuiTab-root:hover,
+.room-tabs .MuiTab-root:hover {
+  background: var(--walican-hover);
+}
+
 .room-tabs .MuiTab-root.Mui-selected {
   background: var(--walican-tint);
 }

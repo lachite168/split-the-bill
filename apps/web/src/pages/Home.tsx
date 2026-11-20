@@ -42,17 +42,15 @@ export default function Home() {
     <Stack spacing={{ xs: 4, md: 6 }}>
       <Box
         component="section"
-        className="home-hero"
+        className="home-intro"
         aria-labelledby="home-title"
       >
-        <Box className="hero-copy">
+        <Box>
           <Typography component="h1" variant="h2" id="home-title">
-            旅行や食事の
-            <br />
-            割り勘をかんたんに。
+            walican
           </Typography>
-          <Typography className="hero-description" color="text.secondary">
-            みんなの立替をひとつの部屋にまとめて、誰が誰にいくら払うかを確認できます。
+          <Typography className="home-description" color="text.secondary">
+            グループの立替を記録して、割り勘を精算できます。
           </Typography>
         </Box>
         <Box className="home-actions">
