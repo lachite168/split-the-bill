@@ -1,19 +1,15 @@
 use axum::http::StatusCode;
 use axum_test::{TestResponse, TestServer};
 use serde_json::{Value, json};
-use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
-use starter_api::{AppState, app};
+use sqlx::AnyPool;
+use starter_api::{AppState, app, database::Database};
 use uuid::Uuid;
 
-pub(super) async fn server() -> (TestServer, SqlitePool) {
-    let db = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect("sqlite::memory:")
-        .await
-        .unwrap();
-    sqlx::migrate!().run(&db).await.unwrap();
-    let router = app(AppState { db: db.clone() }, "http://localhost:5173").unwrap();
-    (TestServer::new(router), db)
+pub(super) async fn server() -> (TestServer, AnyPool) {
+    let db = Database::connect("sqlite::memory:").await.unwrap();
+    let pool = db.pool().clone();
+    let router = app(AppState { db }, "http://localhost:5173").unwrap();
+    (TestServer::new(router), pool)
 }
 
 pub(super) async fn create(server: &TestServer, id: &str, names: &[&str]) -> String {

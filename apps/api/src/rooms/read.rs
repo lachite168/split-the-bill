@@ -25,7 +25,7 @@ pub async fn get_room(
     State(state): State<AppState>,
     access: RoomAccess,
 ) -> Result<Json<RoomView>, ApiError> {
-    let room = Room::load(&mut *state.db.acquire().await?, &access.id).await?;
+    let room = Room::load(&mut *state.db.pool().acquire().await?, &access.id, false).await?;
     let ledger = room.ledger()?;
     Ok(Json(RoomView {
         room: room.summary,
@@ -43,11 +43,12 @@ pub async fn summary(
     State(state): State<AppState>,
     access: RoomAccess,
 ) -> Result<Json<RoomSummary>, ApiError> {
-    let data: String =
-        sqlx::query_scalar("SELECT json_extract(data, '$.summary') FROM rooms WHERE id = ?")
-            .bind(&access.id)
-            .fetch_one(&state.db)
-            .await?;
+    let data: String = sqlx::query_scalar(
+        "SELECT CAST(JSON_EXTRACT(data, '$.summary') AS CHAR) FROM rooms WHERE id = ?",
+    )
+    .bind(&access.id)
+    .fetch_one(state.db.pool())
+    .await?;
     Ok(Json(
         serde_json::from_str(&data).map_err(anyhow::Error::from)?,
     ))

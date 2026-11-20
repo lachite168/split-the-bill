@@ -13,7 +13,7 @@ use axum::{
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::SqliteConnection;
+use sqlx::AnyConnection;
 use utoipa::ToSchema;
 
 #[derive(Deserialize, ToSchema)]
@@ -89,7 +89,7 @@ fn expires_at(now: DateTime<Utc>) -> DateTime<Utc> {
 }
 
 pub async fn new_session(
-    db: &mut SqliteConnection,
+    db: &mut AnyConnection,
     room_id: &str,
 ) -> Result<(String, DateTime<Utc>), ApiError> {
     let mut bytes = [0_u8; 32];
@@ -145,10 +145,15 @@ impl FromRequestParts<AppState> for RoomAccess {
             .map(|(_, token)| token)
             .ok_or(ApiError::Unauthorized)?;
         let hash = token_hash(authorization);
-        let valid: bool = sqlx::query_scalar(
-            "SELECT EXISTS(SELECT 1 FROM room_sessions WHERE token_hash = ? AND room_id = ? AND expires_at > ?)",
-        ).bind(&hash).bind(&id).bind(Utc::now().timestamp()).fetch_one(&state.db).await?;
-        if !valid {
+        let valid = sqlx::query(
+            "SELECT 1 FROM room_sessions WHERE token_hash = ? AND room_id = ? AND expires_at > ?",
+        )
+        .bind(&hash)
+        .bind(&id)
+        .bind(Utc::now().timestamp())
+        .fetch_optional(state.db.pool())
+        .await?;
+        if valid.is_none() {
             return Err(ApiError::Unauthorized);
         }
         Ok(Self {
@@ -166,10 +171,16 @@ impl RoomAccess {
 
     pub async fn renew(&self, state: &AppState) -> Result<SessionExpiry, ApiError> {
         let now = Utc::now();
+        let deadline = expires_at(now).timestamp();
+        let mut tx = state.db.begin_write().await?;
+        sqlx::query("UPDATE room_sessions SET expires_at = ? WHERE token_hash = ? AND room_id = ? AND expires_at > ? AND expires_at < ?")
+            .bind(deadline).bind(&self.hash).bind(&self.id).bind(now.timestamp()).bind(deadline)
+            .execute(&mut *tx).await?;
         let expires_at: i64 = sqlx::query_scalar(
-            "UPDATE room_sessions SET expires_at = MAX(expires_at, ?) WHERE token_hash = ? AND room_id = ? AND expires_at > ? RETURNING expires_at",
-        ).bind(expires_at(now).timestamp()).bind(&self.hash).bind(&self.id).bind(now.timestamp())
-            .fetch_optional(&state.db).await?.ok_or(ApiError::Unauthorized)?;
+            "SELECT expires_at FROM room_sessions WHERE token_hash = ? AND room_id = ? AND expires_at > ?",
+        ).bind(&self.hash).bind(&self.id).bind(now.timestamp())
+            .fetch_optional(&mut *tx).await?.ok_or(ApiError::Unauthorized)?;
+        tx.commit().await?;
         let expires_at = DateTime::from_timestamp(expires_at, 0)
             .ok_or_else(|| anyhow::anyhow!("invalid session timestamp"))?;
         Ok(SessionExpiry { expires_at })

@@ -5,7 +5,7 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::{Sqlite, SqliteConnection, Transaction};
+use sqlx::{Any, AnyConnection, Transaction};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -32,8 +32,17 @@ pub(super) struct Room {
 }
 
 impl Room {
-    pub(super) async fn load(db: &mut SqliteConnection, id: &str) -> Result<Self, ApiError> {
-        let data: String = sqlx::query_scalar("SELECT data FROM rooms WHERE id = ?")
+    pub(super) async fn load(
+        db: &mut AnyConnection,
+        id: &str,
+        lock: bool,
+    ) -> Result<Self, ApiError> {
+        let statement = if lock {
+            "SELECT data FROM rooms WHERE id = ? FOR UPDATE"
+        } else {
+            "SELECT data FROM rooms WHERE id = ?"
+        };
+        let data: String = sqlx::query_scalar(statement)
             .bind(id)
             .fetch_optional(db)
             .await?
@@ -48,7 +57,7 @@ impl Room {
         Ok(())
     }
 
-    pub(super) async fn save(&self, db: &mut SqliteConnection) -> Result<(), ApiError> {
+    pub(super) async fn save(&self, db: &mut AnyConnection) -> Result<(), ApiError> {
         sqlx::query("UPDATE rooms SET data = ? WHERE id = ?")
             .bind(serde_json::to_string(self).map_err(anyhow::Error::from)?)
             .bind(&self.summary.id)
@@ -91,8 +100,8 @@ pub(super) fn new_id() -> String {
 pub(super) async fn edit_room(
     state: &AppState,
     id: &str,
-) -> Result<(Transaction<'static, Sqlite>, Room), ApiError> {
-    let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
-    let room = Room::load(&mut tx, id).await?;
+) -> Result<(Transaction<'static, Any>, Room), ApiError> {
+    let mut tx = state.db.begin_write().await?;
+    let room = Room::load(&mut tx, id, state.db.lock_rows()).await?;
     Ok((tx, room))
 }

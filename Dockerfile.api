@@ -1,0 +1,16 @@
+# syntax=docker/dockerfile:1
+FROM rust:1-trixie AS api-build
+RUN apt-get update && apt-get install -y --no-install-recommends cmake && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY Cargo.toml Cargo.lock ./
+COPY apps/api apps/api
+RUN cargo build --release --locked -p starter-api
+
+FROM debian:trixie-slim AS api
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 --create-home app && mkdir /data && chown app:app /data
+WORKDIR /app
+COPY --from=api-build /app/target/release/starter-api /usr/local/bin/starter-api
+ENV HOST=0.0.0.0 PORT=3000 DATABASE_URL=sqlite:///data/app.db
+USER app
+EXPOSE 3000
+CMD ["starter-api"]

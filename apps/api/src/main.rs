@@ -1,6 +1,4 @@
-use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-use starter_api::{AppState, app};
-use std::{str::FromStr, time::Duration};
+use starter_api::{AppState, app, database::Database};
 use tracing_subscriber::EnvFilter;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -8,18 +6,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
-    let options = SqliteConnectOptions::from_str(
-        &std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://app.db".into()),
-    )?
-    .create_if_missing(true)
-    .foreign_keys(true)
-    .journal_mode(SqliteJournalMode::Wal)
-    .busy_timeout(Duration::from_secs(5));
-    let db = SqlitePoolOptions::new()
-        .max_connections(5)
-        .connect_with(options)
-        .await?;
-    sqlx::migrate!().run(&db).await?;
+    let db = Database::from_env().await?;
     let origin = std::env::var("CORS_ORIGIN").unwrap_or_else(|_| "http://localhost:5173".into());
     let state = AppState { db };
     let address = format!(
