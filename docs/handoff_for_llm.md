@@ -24,3 +24,5 @@
 | メンバー | 部屋に1〜100人を登録する。名前の前後の空白を保存し、空白だけの名前は入力エラーにする。                                                                                                                |
 
 ひな形の SQLite マイグレーションは既存 DB との整合性のため維持している。部屋用テーブルは `0002_rooms.sql` で追加する。
+
+NeoShowcase では [設定手順](NEOSHOWCASE.md) に沿って Frontend と Backend を分け、管理 MariaDB を使う。MariaDB 用のマイグレーションは `apps/api/migrations-mariadb/` にあり、部屋の書き込みは `SELECT ... FOR UPDATE` で直列化する。

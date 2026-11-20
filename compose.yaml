@@ -2,7 +2,7 @@ services:
   api:
     build:
       context: .
-      target: api
+      dockerfile: Dockerfile.api
     environment:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
       RUST_LOG: ${RUST_LOG:-starter_api=info,tower_http=info}

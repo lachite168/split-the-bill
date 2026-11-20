@@ -34,6 +34,21 @@ jobs:
   api:
     name: API
     runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: walican_test
+          MARIADB_USER: walican
+          MARIADB_PASSWORD: walican_test_password
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,4 +60,13 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - name: Test NeoShowcase MariaDB
+        run: cargo test --locked -p starter-api --test api neoshowcase_migrations_and_persistence -- --ignored
+        env:
+          WALICAN_DATABASE: neoshowcase
+          NS_MARIADB_DATABASE: walican_test
+          NS_MARIADB_USER: walican
+          NS_MARIADB_PASSWORD: walican_test_password
+          NS_MARIADB_HOSTNAME: 127.0.0.1
+          NS_MARIADB_PORT: ${{ job.services.mariadb.ports[3306] }}
       - run: cargo build --release --locked -p starter-api

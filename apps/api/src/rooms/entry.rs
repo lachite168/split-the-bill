@@ -70,24 +70,27 @@ pub async fn create(
         room.add_member(name)?;
     }
     let hash = auth::hash_password(input.password).await?;
-    let mut tx = state.db.begin_with("BEGIN IMMEDIATE").await?;
+    let mut tx = state.db.begin_write().await?;
     loop {
         room.summary.id = custom_id
             .clone()
             .unwrap_or_else(|| format!("room-{}", &Uuid::now_v7().simple().to_string()[20..]));
-        let result = sqlx::query("INSERT INTO rooms (id, password_hash, data) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING")
+        let result = sqlx::query("INSERT INTO rooms (id, password_hash, data) VALUES (?, ?, ?)")
             .bind(&room.summary.id)
             .bind(&hash)
             .bind(serde_json::to_string(&room).map_err(anyhow::Error::from)?)
             .execute(&mut *tx)
-            .await?;
-        if result.rows_affected() == 1 {
-            break;
-        }
-        if custom_id.is_some() {
-            return Err(ApiError::Conflict(
-                "この部屋IDは使用されています。別のIDを入力してください".into(),
-            ));
+            .await;
+        match result {
+            Ok(_) => break,
+            Err(sqlx::Error::Database(error)) if error.is_unique_violation() => {
+                if custom_id.is_some() {
+                    return Err(ApiError::Conflict(
+                        "この部屋IDは使用されています。別のIDを入力してください".into(),
+                    ));
+                }
+            }
+            Err(error) => return Err(error.into()),
         }
     }
     let (token, expires_at) = auth::new_session(&mut tx, &room.summary.id).await?;
@@ -115,7 +118,7 @@ pub async fn join(
     let password_hash: Option<String> =
         sqlx::query_scalar("SELECT password_hash FROM rooms WHERE id = ?")
             .bind(&id)
-            .fetch_optional(&state.db)
+            .fetch_optional(state.db.pool())
             .await?;
     auth::verify_password(input.password, password_hash.clone()).await?;
     let (mut tx, room) = edit_room(&state, &id).await?;

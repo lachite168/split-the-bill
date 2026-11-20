@@ -1,4 +1,5 @@
 mod auth;
+pub mod database;
 pub mod error;
 mod ledger;
 mod rooms;
@@ -7,14 +8,14 @@ use axum::{
     http::{HeaderValue, Method},
     routing::get,
 };
+use database::Database;
 use serde::Serialize;
-use sqlx::SqlitePool;
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::{OpenApi, ToSchema};
 use utoipa_swagger_ui::{Config, SwaggerUi};
 #[derive(Clone)]
 pub struct AppState {
-    pub db: SqlitePool,
+    pub db: Database,
 }
 #[derive(Serialize, ToSchema)]
 pub struct Health {
@@ -24,7 +25,7 @@ pub struct Health {
 async fn health(
     axum::extract::State(state): axum::extract::State<AppState>,
 ) -> Result<Json<Health>, error::ApiError> {
-    sqlx::query("SELECT 1").execute(&state.db).await?;
+    sqlx::query("SELECT 1").execute(state.db.pool()).await?;
     Ok(Json(Health {
         status: "ok".into(),
     }))

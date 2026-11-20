@@ -18,6 +18,10 @@ mise run dev
 
 Node.js と Rust をセットアップ済みの場合は、`npm ci` と `npm run dev` でも起動できます。環境変数を変更するときは `.env.example` を `.env` にコピーしてください。既定の DB はルートの `app.db` です。起動時にマイグレーションを適用します。
 
+## NeoShowcase へのデプロイ
+
+Frontend と Backend を別々のアプリとして登録し、Backend に NeoShowcase の MariaDB を割り当てます。画面の各項目に入力する値は [NeoShowcase の設定手順](docs/NEOSHOWCASE.md) を参照してください。
+
 ## 基本操作
 
 1. **部屋を作る** から部屋名、パスワード、メンバーを入力します。自動生成された部屋IDは変更できます。
