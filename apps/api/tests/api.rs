@@ -243,6 +243,41 @@ async fn settlement_proposals_keep_exact_fractions_and_allow_large_transfers() {
 }
 
 #[tokio::test]
+async fn settlement_proposals_correct_integer_imbalance_near_the_limit() {
+    let (server, _) = server().await;
+    let token = create(&server, "test-room", &["A", "B", "C", "D"]).await;
+    let initial = view(&server, "test-room", &token).await;
+    let (a, b, c, d) = (
+        member(&initial, 0),
+        member(&initial, 1),
+        member(&initial, 2),
+        member(&initial, 3),
+    );
+    let max = 9_007_199_254_740_991_i64;
+    add(&server, &token, settlement(a, c, max)).await;
+    add(&server, &token, settlement(b, d, 1)).await;
+    add(&server, &token, json!({
+        "kind": "expense", "title": "負担", "payer_id": a, "amount": 1,
+        "allocation": { "mode": "ratio", "shares": [
+            { "member_id": a, "value": 1 }, { "member_id": b, "value": 2 }, { "member_id": c, "value": 2 }
+        ]}
+    })).await;
+    let proposed = view(&server, "test-room", &token).await;
+    assert_eq!(
+        proposed["ledger"]["transfers"],
+        json!([
+            { "from_id": c, "to_id": a, "amount": max }, { "from_id": d, "to_id": a, "amount": 1 }
+        ])
+    );
+    add(&server, &token, settlement(d, a, 1)).await;
+    add(&server, &token, settlement(c, a, max)).await;
+    assert_eq!(
+        view(&server, "test-room", &token).await["ledger"]["status"],
+        "complete"
+    );
+}
+
+#[tokio::test]
 async fn repeat_creation_is_idempotent_and_archiving_blocks_changes() {
     let (server, _) = server().await;
     let token = create(&server, "test-room", &["A", "B"]).await;
