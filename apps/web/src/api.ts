@@ -1,64 +1,130 @@
-import { useAuth, type Session } from '@/store';
-export interface Item {
-  id: string;
-  title: string;
-  description: string;
-  completed: boolean;
-  created_at: string;
-  updated_at: string;
-}
-export type ItemInput = Pick<Item, 'title' | 'description' | 'completed'>;
+import type {
+  Member,
+  MoneyRecord,
+  RecordInput,
+  RoomSummary,
+  RoomView,
+  Session,
+} from './api/types.ts';
+export type * from './api/types.ts';
+
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = useAuth.getState().session?.token;
-  const response = await fetch('/api' + path, {
-    ...options,
-    headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: 'Bearer ' + token } : {}),
-      ...options.headers,
-    },
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as {
-      message?: string;
-    } | null;
-    if (response.status === 401) useAuth.getState().setSession(null);
-    throw new ApiError(
-      response.status,
-      body?.message ?? 'リクエストに失敗しました (' + response.status + ')',
-    );
-  }
-  return response.status === 204
-    ? (undefined as T)
-    : (response.json() as Promise<T>);
-}
-export const api = {
-  health: () => request<{ status: string }>('/health'),
-  auth: (mode: 'login' | 'register', email: string, password: string) =>
-    request<Session>('/auth/' + mode, {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    }),
-  items: () => request<Item[]>('/items'),
-  item: (id: string) => request<Item>('/items/' + encodeURIComponent(id)),
-  create: (input: ItemInput) =>
-    request<Item>('/items', { method: 'POST', body: JSON.stringify(input) }),
-  update: (id: string, input: ItemInput) =>
-    request<Item>('/items/' + encodeURIComponent(id), {
-      method: 'PUT',
-      body: JSON.stringify(input),
-    }),
-  delete: (id: string) =>
-    request<void>('/items/' + encodeURIComponent(id), { method: 'DELETE' }),
+
+type Options = {
+  method?: 'POST' | 'PUT' | 'DELETE';
+  token?: string;
+  body?: unknown;
+  operation?: string;
+  signal?: AbortSignal;
 };
 
-export const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : 'エラーが発生しました';
+async function request<T>(
+  path: string,
+  { method, token, body, operation, signal }: Options = {},
+): Promise<T> {
+  const headers = new Headers({ Accept: 'application/json' });
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  if (operation) headers.set('Idempotency-Key', operation);
+  const response = await fetch(`/api/rooms${path}`, {
+    method,
+    headers,
+    cache: 'no-store',
+    signal,
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    const message =
+      typeof error?.message === 'string'
+        ? error.message
+        : 'サーバーとの通信に失敗しました';
+    throw new ApiError(response.status, message);
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+type RecordResult = { record: MoneyRecord; warnings: string[] };
+
+export function roomApi(id: string, token: string) {
+  const path = `/${encodeURIComponent(id)}`;
+  return {
+    renew: (signal: AbortSignal) =>
+      request<{ expires_at: string }>(`${path}/session/renew`, {
+        method: 'POST',
+        signal,
+        token,
+      }),
+    summary: (signal: AbortSignal) =>
+      request<RoomSummary>(`${path}/summary`, { token, signal }),
+    view: (signal: AbortSignal) => request<RoomView>(path, { token, signal }),
+    settings: (name: string, password?: string) =>
+      request<RoomSummary>(`${path}/settings`, {
+        method: 'PUT',
+        token,
+        body: { name, password },
+      }),
+    archive: (archived: boolean, confirmUnsettled: boolean) =>
+      request<RoomSummary>(`${path}/archive`, {
+        method: 'PUT',
+        token,
+        body: { archived, confirm_unsettled: confirmUnsettled },
+      }),
+    saveMember: (name: string, memberId?: string) =>
+      request<Member>(
+        `${path}/members${memberId ? `/${encodeURIComponent(memberId)}` : ''}`,
+        { method: memberId ? 'PUT' : 'POST', token, body: { name } },
+      ),
+    deleteMember: (memberId: string) =>
+      request<void>(`${path}/members/${encodeURIComponent(memberId)}`, {
+        method: 'DELETE',
+        token,
+      }),
+    addRecord: (body: RecordInput, operation: string) =>
+      request<RecordResult>(`${path}/records`, {
+        method: 'POST',
+        body,
+        token,
+        operation,
+      }),
+    updateRecord: (id: string, body: RecordInput) =>
+      request<RecordResult>(`${path}/records/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body,
+        token,
+      }),
+    deleteRecord: (id: string) =>
+      request<void>(`${path}/records/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        token,
+      }),
+  };
+}
+
+export const api = {
+  create: (body: {
+    id: string;
+    name: string;
+    password: string;
+    members: string[];
+  }) => request<Session>('', { method: 'POST', body }),
+  join: (id: string, password: string) =>
+    request<Session>(`/${encodeURIComponent(id)}/join`, {
+      method: 'POST',
+      body: { password },
+    }),
+};
+
+export function errorMessage(error: unknown) {
+  return error instanceof ApiError ||
+    (error instanceof Error && !(error instanceof TypeError))
+    ? error.message
+    : '通信に失敗しました。接続を確認してもう一度お試しください。';
+}

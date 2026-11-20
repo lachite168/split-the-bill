@@ -1,22 +1,74 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-export interface User {
-  id: string;
-  email: string;
-  created_at: string;
+import type { RoomSummary, Session } from '@/api';
+
+export interface VisitedRoom {
+  room: RoomSummary;
+  lastOpened: string;
+  session?: { token: string; expires_at: string };
 }
-export interface Session {
-  token: string;
-  user: User;
+
+interface RoomsState {
+  rooms: Record<string, VisitedRoom>;
+  enter: (session: Session) => void;
+  reopen: (id: string, token: string, expires_at: string) => void;
+  remember: (room: RoomSummary) => void;
+  expire: (id: string, token: string) => void;
 }
-// Tokens stay in memory. Reloading the page requires signing in again.
-export const useAuth = create<{
-  session: Session | null;
-  setSession: (session: Session | null) => void;
-}>((set) => ({
-  session: null,
-  setSession: (session) => set({ session }),
-}));
+
+export const useRooms = create(
+  persist<RoomsState>(
+    (set, get) => ({
+      rooms: {},
+      enter: ({ room, token, expires_at }) =>
+        set((state) => ({
+          rooms: {
+            ...state.rooms,
+            [room.id]: {
+              room,
+              lastOpened: new Date().toISOString(),
+              session: { token, expires_at },
+            },
+          },
+        })),
+      reopen: (id, token, expires_at) => {
+        const entry = get().rooms[id];
+        if (entry?.session?.token !== token) return;
+        set((state) => ({
+          rooms: {
+            ...state.rooms,
+            [id]: {
+              ...entry,
+              lastOpened: new Date().toISOString(),
+              session: { token, expires_at },
+            },
+          },
+        }));
+      },
+      remember: (room) => {
+        const entry = get().rooms[room.id];
+        if (
+          !entry ||
+          (entry.room.name === room.name &&
+            entry.room.archived_at === room.archived_at)
+        )
+          return;
+        set((state) => ({
+          rooms: { ...state.rooms, [room.id]: { ...entry, room } },
+        }));
+      },
+      expire: (id, token) => {
+        const entry = get().rooms[id];
+        if (entry?.session?.token !== token) return;
+        set((state) => ({
+          rooms: { ...state.rooms, [id]: { ...entry, session: undefined } },
+        }));
+      },
+    }),
+    { name: 'walican-rooms-v1' },
+  ),
+);
+
 export const usePreferences = create(
   persist<{ mode: 'light' | 'dark'; toggle: () => void }>(
     (set) => ({
@@ -24,6 +76,6 @@ export const usePreferences = create(
       toggle: () =>
         set((s) => ({ mode: s.mode === 'light' ? 'dark' : 'light' })),
     }),
-    { name: 'starter-preferences' },
+    { name: 'walican-preferences' },
   ),
 );
