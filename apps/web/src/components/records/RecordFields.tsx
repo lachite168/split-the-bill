@@ -1,11 +1,11 @@
 import {
-  Alert,
-  MenuItem,
-  Stack,
+  Label,
+  TextArea,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-} from '@mui/material';
+} from '@heroui/react';
+import { Field, FieldSelect, Notice } from '@/components/ui';
 import type { Member, PaymentMethod } from '@/api';
 import { paymentLabels, yen } from '@/lib/format';
 import AllocationFields from './AllocationFields';
@@ -25,27 +25,17 @@ function MemberField({
   disabled: boolean;
 }) {
   return (
-    <TextField
-      select
+    <FieldSelect
       label={label}
       value={value}
-      onChange={(event) => change(event.target.value)}
-      fullWidth
-      required
-      disabled={disabled}
-    >
-      <MenuItem value="" disabled>
-        メンバーを選択
-      </MenuItem>
-      {members.map((member) => (
-        <MenuItem key={member.id} value={member.id}>
-          {member.name}
-        </MenuItem>
-      ))}
-    </TextField>
+      onChange={change}
+      placeholder="メンバーを選択"
+      options={members}
+      isRequired
+      isDisabled={disabled}
+    />
   );
 }
-
 export default function RecordFields({
   draft,
   target,
@@ -80,35 +70,37 @@ export default function RecordFields({
     selectKind,
   } = draft;
   return (
-    <Stack spacing={2.25}>
+    <div className="flex flex-col gap-[18px]">
       {cashFlow && (
         <ToggleButtonGroup
-          value={kind}
-          exclusive
+          selectedKeys={[kind]}
+          disallowEmptySelection
           fullWidth
           aria-label="記録の種類"
-          disabled={disabled}
-          onChange={(_event, value: 'expense' | 'refund' | null) => {
-            if (value !== null) selectKind(value);
+          isDisabled={disabled}
+          onSelectionChange={(keys) => {
+            const [value] = keys;
+            if (value === 'expense' || value === 'refund') selectKind(value);
           }}
         >
-          <ToggleButton value="expense">支出</ToggleButton>
-          <ToggleButton value="refund">返金</ToggleButton>
+          <ToggleButton id="expense">支出</ToggleButton>
+          <ToggleButton id="refund">返金</ToggleButton>
         </ToggleButtonGroup>
       )}
       {refund && hasLinkedRefunds && (
-        <Alert severity="info">
+        <Notice status="accent">
           この支出を返金に変更すると、関連する返金は単独の記録になります。
-        </Alert>
+        </Notice>
       )}
       {kind === 'expense' && (
-        <TextField
-          required
+        <Field
           label="項目名"
-          autoFocus
+          autoFocus={!disabled}
+          isDisabled={disabled}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="例　夕食代"
+          isRequired
         />
       )}
       <MemberField
@@ -129,72 +121,74 @@ export default function RecordFields({
           disabled={disabled}
         />
       )}
-      <TextField
-        required
+      <Field
         label="金額（円）"
+        isDisabled={disabled}
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
-        slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+        inputMode="numeric"
+        isRequired
       />
       {cashFlow ? (
         <>
           {refund && (
-            <TextField
-              select
+            <FieldSelect
               label="元の支出（任意）"
-              value={expenseId}
-              onChange={(event) => setExpenseId(event.target.value)}
-              disabled={disabled}
-            >
-              <MenuItem value="">紐付けなし</MenuItem>
-              {options.records.map(
-                (record) =>
+              value={expenseId || 'none'}
+              onChange={(value) => setExpenseId(value === 'none' ? '' : value)}
+              isDisabled={disabled}
+              options={[
+                { id: 'none', name: '紐付けなし' },
+                ...options.records.flatMap((record) =>
                   record.input.kind === 'expense' &&
-                  (target.type !== 'edit' ||
-                    target.record.id !== record.id) && (
-                    <MenuItem key={record.id} value={record.id}>
-                      {record.input.title} ・ {yen(record.input.amount)}
-                    </MenuItem>
-                  ),
-              )}
-            </TextField>
+                  (target.type !== 'edit' || target.record.id !== record.id)
+                    ? [
+                        {
+                          id: record.id,
+                          name:
+                            record.input.title +
+                            ' ・ ' +
+                            yen(record.input.amount),
+                        },
+                      ]
+                    : [],
+                ),
+              ]}
+            />
           )}
           <AllocationFields draft={draft} disabled={disabled} />
         </>
       ) : (
         <>
-          <TextField
-            select
+          <FieldSelect
             label="支払い方法（任意）"
-            value={method}
-            onChange={(event) =>
-              setMethod(event.target.value as PaymentMethod | '')
+            value={method || 'none'}
+            onChange={(value) =>
+              setMethod(value === 'none' ? '' : (value as PaymentMethod))
             }
-            disabled={disabled}
-          >
-            <MenuItem value="">未指定</MenuItem>
-            {Object.entries(paymentLabels).map(([key, label]) => (
-              <MenuItem key={key} value={key}>
-                {label}
-              </MenuItem>
-            ))}
-          </TextField>
+            isDisabled={disabled}
+            options={[
+              { id: 'none', name: '未指定' },
+              ...Object.entries(paymentLabels).map(([id, name]) => ({
+                id,
+                name,
+              })),
+            ]}
+          />
           {method === 'other' && (
-            <TextField
+            <Field
               label="支払い方法の詳細（任意）"
+              isDisabled={disabled}
               value={methodDetail}
               onChange={(event) => setMethodDetail(event.target.value)}
             />
           )}
         </>
       )}
-      <TextField
-        label="メモ（任意）"
-        multiline
-        minRows={2}
-        value={memo}
-        onChange={(event) => setMemo(event.target.value)}
-      />
-    </Stack>
+      <TextField value={memo} onChange={setMemo} isDisabled={disabled}>
+        <Label>メモ（任意）</Label>
+        <TextArea rows={2} />
+      </TextField>
+    </div>
   );
 }

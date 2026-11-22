@@ -1,16 +1,12 @@
-import type { SplitMode } from '@/api';
-import { splitLabels, yen } from '@/lib/format';
 import {
-  Box,
   Button,
-  Checkbox,
-  FormControlLabel,
-  Stack,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Typography,
-} from '@mui/material';
+  Checkbox,
+} from '@heroui/react';
+import { Field } from '@/components/ui';
+import type { SplitMode } from '@/api';
+import { splitLabels, yen } from '@/lib/format';
 import type { RecordDraft } from './useRecordDraft';
 
 export default function AllocationFields({
@@ -31,18 +27,14 @@ export default function AllocationFields({
     selectMode,
   } = draft;
   return (
-    <Stack spacing={1}>
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Typography variant="subtitle2">{targetLabel}</Typography>
+    <div className="flex flex-col gap-2">
+      <div className="items-center justify-between flex">
+        <p className="text-sm font-semibold">{targetLabel}</p>
         <Button
-          size="small"
-          onClick={() =>
+          size="sm"
+          isDisabled={disabled}
+          variant="tertiary"
+          onPress={() =>
             setShares(
               selected === options.members.length
                 ? {}
@@ -57,54 +49,58 @@ export default function AllocationFields({
         >
           {selected === options.members.length ? '選択を解除' : '全員選択'}
         </Button>
-      </Stack>
+      </div>
       <ToggleButtonGroup
-        size="small"
-        value={mode}
-        exclusive
+        size="sm"
+        selectedKeys={[mode]}
+        disallowEmptySelection
         fullWidth
         aria-label="配分方法"
-        disabled={disabled}
-        onChange={(_event, value: SplitMode | null) => {
-          if (value !== null) selectMode(value);
+        isDisabled={disabled}
+        onSelectionChange={(keys) => {
+          const [value] = keys;
+          if (typeof value === 'string' && Object.hasOwn(splitLabels, value)) {
+            selectMode(value as SplitMode);
+          }
         }}
       >
         {Object.entries(splitLabels).map(([key, label]) => (
-          <ToggleButton key={key} value={key}>
+          <ToggleButton key={key} id={key}>
             {label}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
-      <Box className="allocation-list">
+      <div className="allocation-list">
         {options.members.map((member) => {
           const checked = Object.hasOwn(shares, member.id);
           return (
-            <Stack key={member.id} direction="row" className="allocation-row">
-              <FormControlLabel
-                label={member.name}
-                control={
-                  <Checkbox
-                    checked={checked}
-                    onChange={(event) =>
-                      setShares((values) => {
-                        if (event.target.checked)
-                          return {
-                            ...values,
-                            [member.id]: mode === 'ratio' ? '1' : '',
-                          };
-                        const updated = { ...values };
-                        delete updated[member.id];
-                        return updated;
-                      })
-                    }
-                  />
+            <div key={member.id} className="allocation-row flex">
+              <Checkbox
+                isSelected={checked}
+                isDisabled={disabled}
+                onChange={(selected) =>
+                  setShares((values) => {
+                    if (selected)
+                      return {
+                        ...values,
+                        [member.id]: mode === 'ratio' ? '1' : '',
+                      };
+                    const updated = { ...values };
+                    delete updated[member.id];
+                    return updated;
+                  })
                 }
-              />
+              >
+                <Checkbox.Content>
+                  <Checkbox.Control>
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <span className="wrap-anywhere">{member.name}</span>
+                </Checkbox.Content>
+              </Checkbox>
               {checked && mode !== 'equal' && (
-                <TextField
-                  size="small"
-                  type="text"
-                  sx={{ width: 120, my: 0.5 }}
+                <Field
+                  isDisabled={disabled}
                   value={shares[member.id]}
                   onChange={(event) =>
                     setShares((values) => ({
@@ -112,23 +108,18 @@ export default function AllocationFields({
                       [member.id]: event.target.value,
                     }))
                   }
-                  slotProps={{
-                    htmlInput: {
-                      inputMode: 'numeric',
-                      'aria-label': `${member.name}の${mode === 'fixed' ? '配分額' : '比率'}`,
-                    },
-                  }}
+                  className="w-[120px] my-1"
+                  inputMode="numeric"
+                  aria-label={`${member.name}の${mode === 'fixed' ? '配分額' : '比率'}`}
                 />
               )}
-            </Stack>
+            </div>
           );
         })}
-      </Box>
+      </div>
       {mode === 'fixed' && (
-        <Typography variant="body2" color="text.secondary">
-          指定した合計 {yen(fixedTotal)}
-        </Typography>
+        <p className="text-sm text-muted">指定した合計 {yen(fixedTotal)}</p>
       )}
-    </Stack>
+    </div>
   );
 }

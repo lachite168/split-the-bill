@@ -1,26 +1,18 @@
-import { useEffect } from 'react';
-import { Link as RouterLink, Route, Routes } from 'react-router-dom';
-import {
-  Alert,
-  Box,
-  Container,
-  IconButton,
-  Link,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import {
-  CallSplitRounded,
-  DarkModeOutlined,
-  LightModeOutlined,
-} from '@mui/icons-material';
+import { useEffect, useLayoutEffect } from 'react';
+import { Link, Route, Routes } from 'react-router-dom';
+import { Button, Toast } from '@heroui/react';
+import { Icon, Notice } from '@/components/ui';
 import Home from '@/pages/Home';
 import Room from '@/pages/Room';
 import { usePreferences, useRooms } from '@/store';
 
 export default function App() {
   const { mode, toggle } = usePreferences();
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset['theme'] = mode;
+  }, [mode]);
+
   useEffect(() => {
     function syncRooms(event: StorageEvent) {
       if (event.key === useRooms.persist.getOptions().name && event.newValue) {
@@ -30,77 +22,55 @@ export default function App() {
     window.addEventListener('storage', syncRooms);
     return () => window.removeEventListener('storage', syncRooms);
   }, []);
+
   const themeAction =
     mode === 'light' ? 'ダークモードに切り替え' : 'ライトモードに切り替え';
 
   return (
-    <Box className="app-shell">
+    <div className="app-shell">
+      <Toast.Provider placement="bottom end" maxVisibleToasts={3} />
       <a href="#main-content" className="skip-link">
         本文へ移動
       </a>
-      <Box component="header" className="app-header">
-        <Container maxWidth="lg">
-          <Stack direction="row" className="header-inner">
-            <Link
-              component={RouterLink}
-              to="/"
-              color="text.primary"
-              underline="none"
-              className="wordmark"
-            >
-              <span className="brand-icon">
-                <CallSplitRounded />
-              </span>
-              walican
-            </Link>
-            <Tooltip title={themeAction}>
-              <IconButton onClick={toggle} aria-label={themeAction}>
-                {mode === 'light' ? (
-                  <DarkModeOutlined />
-                ) : (
-                  <LightModeOutlined />
-                )}
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        </Container>
-      </Box>
-      <Container
-        component="main"
-        id="main-content"
-        tabIndex={-1}
-        maxWidth="lg"
-        className="app-main"
-      >
+      <header className="app-header">
+        <div className="app-container header-inner">
+          <Link to="/" className="wordmark">
+            <span className="brand-icon">
+              <Icon name="split" />
+            </span>
+            walican
+          </Link>
+          <Button
+            variant="ghost"
+            isIconOnly
+            onPress={toggle}
+            aria-label={themeAction}
+          >
+            <Icon name={mode === 'light' ? 'moon' : 'sun'} />
+          </Button>
+        </div>
+      </header>
+      <main id="main-content" tabIndex={-1} className="app-container app-main">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/rooms/:id" element={<Room />} />
           <Route
             path="*"
             element={
-              <Alert severity="info">
+              <Notice status="accent">
                 ページが見つかりません。{' '}
-                <Link component={RouterLink} to="/">
+                <Link className="text-link" to="/">
                   開いた部屋へ
                 </Link>
-              </Alert>
+              </Notice>
             }
           />
         </Routes>
-      </Container>
-      <Container component="footer" maxWidth="lg" className="app-footer">
-        <Typography variant="body2" color="text.secondary">
-          walican
-        </Typography>
-        <Link
-          href="/swagger-ui/"
-          variant="body2"
-          color="text.secondary"
-          underline="hover"
-        >
-          API ドキュメント
-        </Link>
-      </Container>
-    </Box>
+      </main>
+      <footer className="app-container app-footer">
+        <span>walican</span>
+        <a href="/swagger-ui/">API ドキュメント</a>
+      </footer>
+    </div>
   );
 }

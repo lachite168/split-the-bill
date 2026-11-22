@@ -1,16 +1,5 @@
-import {
-  Box,
-  Button,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  Stack,
-  Typography,
-} from '@mui/material';
-import { EditOutlined } from '@mui/icons-material';
+import { Button, Chip, Modal } from '@heroui/react';
+import { AppDialog, Icon } from '@/components/ui';
 import type { MoneyRecord, RoomView } from '@/api';
 import {
   allocationYen,
@@ -41,10 +30,8 @@ export function RecordDetail({
   const member = (id: string) => memberName(view.members, id);
   const property = (label: string, value: string) => (
     <div>
-      <Typography component="dt" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography component="dd">{value}</Typography>
+      <dt className="text-muted">{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
   const expense =
@@ -52,28 +39,16 @@ export function RecordDetail({
       ? view.records.find((item) => item.id === input.expense_id)
       : null;
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      fullWidth
-      maxWidth="xs"
-      aria-labelledby="record-detail-title"
-    >
-      <DialogTitle id="record-detail-title" sx={{ overflowWrap: 'anywhere' }}>
-        {recordTitle(record)}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <Stack
-            direction="row"
-            sx={{ justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <Chip label={recordLabels[input.kind]} size="small" />
-            <Typography className="money" variant="h5">
-              {yen(input.amount)}
-            </Typography>
-          </Stack>
-          <Box component="dl" className="property-list">
+    <AppDialog onClose={onClose} title={recordTitle(record)}>
+      <Modal.Body>
+        <div className="flex flex-col gap-4">
+          <div className="justify-between items-center flex">
+            <Chip size="sm" variant="soft">
+              {recordLabels[input.kind]}
+            </Chip>
+            <p className="money section-title">{yen(input.amount)}</p>
+          </div>
+          <dl className="property-list">
             {property('登録日時', dateTime(record.created_at))}
             {input.kind === 'expense' &&
               property('支払った人', member(input.payer_id))}
@@ -90,74 +65,65 @@ export function RecordDetail({
                   property('支払い方法の詳細', input.method_detail)}
               </>
             )}
-          </Box>
+          </dl>
           {input.kind !== 'settlement' && (
             <AllocationDetails input={input} member={member} />
           )}
           {input.memo && (
-            <Box>
-              <Typography variant="subtitle2" color="text.secondary">
-                メモ
-              </Typography>
-              <Typography
-                sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-              >
-                {input.memo}
-              </Typography>
-            </Box>
+            <div>
+              <p className="text-sm font-semibold text-muted">メモ</p>
+              <p className="whitespace-pre-wrap wrap-anywhere">{input.memo}</p>
+            </div>
           )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
+        </div>
+      </Modal.Body>
+      <Modal.Footer>
         {!archived && (
-          <Button onClick={onDelete} color="error" sx={{ mr: 'auto' }}>
+          <Button className="mr-auto" variant="danger-soft" onPress={onDelete}>
             削除
           </Button>
         )}
-        <Button onClick={onClose}>閉じる</Button>
+        <Button variant="tertiary" onPress={onClose}>
+          閉じる
+        </Button>
         {!archived && (
-          <Button
-            onClick={onEdit}
-            variant="contained"
-            startIcon={<EditOutlined />}
-          >
+          <Button variant="primary" onPress={onEdit}>
+            <Icon name="edit" />
             編集
           </Button>
         )}
-      </DialogActions>
-    </Dialog>
+      </Modal.Footer>
+    </AppDialog>
   );
 }
-
 function AllocationDetails({
   input,
   member,
 }: {
-  input: Extract<MoneyRecord['input'], { kind: 'expense' | 'refund' }>;
+  input: Extract<
+    MoneyRecord['input'],
+    {
+      kind: 'expense' | 'refund';
+    }
+  >;
   member: (id: string) => string;
 }) {
   const { mode } = input.allocation;
   const shares = allocationYen(input.amount, input.allocation);
   return (
-    <Box>
-      <Typography variant="subtitle2" sx={{ mb: 0.75 }}>
+    <div>
+      <p className="mb-1.5 text-sm font-semibold">
         {input.kind === 'expense' ? '負担' : '返金'}の配分（{splitLabels[mode]}
         ）
-      </Typography>
-      <Stack divider={<Divider />}>
+      </p>
+      <div className="flex flex-col divided-list">
         {shares.map(({ memberId, rounded }) => (
-          <Stack
-            key={memberId}
-            direction="row"
-            className="allocation-detail-row"
-          >
-            <Typography sx={{ overflowWrap: 'anywhere' }}>
-              {member(memberId)}
-            </Typography>
-            <Typography className="money">{yen(rounded)}</Typography>
-          </Stack>
+          <div key={memberId} className="allocation-detail-row flex">
+            <p className="wrap-anywhere">{member(memberId)}</p>
+            <p className="money">{yen(rounded)}</p>
+          </div>
         ))}
-      </Stack>
-    </Box>
+      </div>
+    </div>
   );
 }

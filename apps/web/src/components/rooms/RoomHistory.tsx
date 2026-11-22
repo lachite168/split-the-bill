@@ -1,21 +1,8 @@
+import { Card, Chip, Label, Switch } from '@heroui/react';
+import { Icon } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
-import {
-  Box,
-  Card,
-  Chip,
-  FormControlLabel,
-  Stack,
-  Switch,
-  Typography,
-} from '@mui/material';
-import {
-  ArchiveOutlined,
-  ArrowForwardRounded,
-  MeetingRoomOutlined,
-  ReceiptLongOutlined,
-} from '@mui/icons-material';
 import { ApiError, roomApi } from '@/api';
 import { dateTime } from '@/lib/format';
 import { useRooms } from '@/store';
@@ -52,99 +39,77 @@ export default function RoomHistory() {
       ];
     }),
   });
-
   useEffect(() => {
     for (const result of summaries) {
       if (result.data) useRooms.getState().remember(result.data);
     }
   }, [summaries]);
   return (
-    <Box component="section" aria-labelledby="room-history-title">
-      <Stack
-        direction="row"
-        sx={{
-          gap: 1.5,
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          mb: 2.25,
-        }}
-      >
-        <Typography component="h2" variant="h5" id="room-history-title">
+    <section aria-labelledby="room-history-title">
+      <div className="gap-3 flex-wrap items-center justify-between mb-[18px] flex">
+        <h2 id="room-history-title" className="section-title">
           開いた部屋
-        </Typography>
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={showArchived}
-              onChange={(event) => setShowArchived(event.target.checked)}
-            />
-          }
-          label="アーカイブも表示"
-          sx={{ mr: 0 }}
-        />
-      </Stack>
+        </h2>
+        <Switch size="sm" isSelected={showArchived} onChange={setShowArchived}>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+          <Switch.Content>
+            <Label>アーカイブも表示</Label>
+          </Switch.Content>
+        </Switch>
+      </div>
       {visible.length > 0 ? (
         <Card>
-          <Box component="ul" className="history-list">
+          <ul className="history-list">
             {visible.map(({ room, lastOpened }) => (
               <li key={room.id}>
                 <RouterLink to={`/rooms/${room.id}`} className="history-row">
-                  <Box className="section-icon">
+                  <div className="section-icon">
                     {room.archived_at ? (
-                      <ArchiveOutlined />
+                      <Icon name="archive" />
                     ) : (
-                      <ReceiptLongOutlined />
+                      <Icon name="receipt" />
                     )}
-                  </Box>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Stack
-                      direction="row"
-                      sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}
-                    >
-                      <Typography
-                        component="h3"
-                        variant="subtitle1"
-                        sx={{ overflowWrap: 'anywhere' }}
-                      >
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="gap-1.5 items-center flex-wrap flex">
+                      <h3 className="wrap-anywhere font-semibold">
                         {room.name}
-                      </Typography>
+                      </h3>
                       {room.archived_at && (
-                        <Chip size="small" label="アーカイブ済み" />
+                        <Chip size="sm" variant="soft">
+                          アーカイブ済み
+                        </Chip>
                       )}
-                    </Stack>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ overflowWrap: 'anywhere' }}
-                    >
+                    </div>
+                    <p className="wrap-anywhere text-sm text-muted">
                       {room.id} ・ {dateTime(lastOpened)}
-                    </Typography>
-                  </Box>
-                  <ArrowForwardRounded fontSize="small" color="action" />
+                    </p>
+                  </div>
+                  <Icon name="arrow-right" size="sm" className="text-muted" />
                 </RouterLink>
               </li>
             ))}
-          </Box>
+          </ul>
         </Card>
       ) : (
         <Card className="empty-state">
-          <Box className="section-icon">
-            <MeetingRoomOutlined />
-          </Box>
-          <Typography component="h3" variant="h6">
+          <div className="section-icon">
+            <Icon name="door" />
+          </div>
+          <h3 className="panel-title">
             {entries.length
               ? '表示できる部屋がありません'
               : 'まだ開いた部屋がありません'}
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
+          </h3>
+          <p className="text-sm text-muted">
             {entries.length
               ? 'アーカイブも表示すると、保管した部屋を確認できます。'
               : '作成した部屋や入室した部屋が、ここに表示されます。'}
-          </Typography>
+          </p>
         </Card>
       )}
-    </Box>
+    </section>
   );
 }

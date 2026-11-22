@@ -1,20 +1,8 @@
+import { Button, Modal } from '@heroui/react';
+import { Field, AppDialog, Notice, Icon } from '@/components/ui';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { api, errorMessage, type Session } from '@/api';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormHelperText,
-  IconButton,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { AddRounded, CloseRounded, RefreshRounded } from '@mui/icons-material';
 import {
   roomCodeHelp as codeHelp,
   generateRoomId,
@@ -22,20 +10,27 @@ import {
   textWithin,
 } from '@/lib/format';
 
-type Props = { onClose: () => void; onEnter: (session: Session) => void };
-
+type Props = {
+  onClose: () => void;
+  onEnter: (session: Session) => void;
+};
 interface NameField {
   key: number;
   value: string;
 }
-
 export function CreateRoom({ onClose, onEnter }: Props) {
   const [name, setName] = useState('');
   const [id, setId] = useState(generateRoomId);
   const [password, setPassword] = useState('');
   const [members, setMembers] = useState<NameField[]>([
-    { key: 1, value: '' },
-    { key: 2, value: '' },
+    {
+      key: 1,
+      value: '',
+    },
+    {
+      key: 2,
+      value: '',
+    },
   ]);
   const [nextKey, setNextKey] = useState(3);
   const create = useMutation({
@@ -55,137 +50,143 @@ export function CreateRoom({ onClose, onEnter }: Props) {
       }
       if (new Set(names).size !== names.length)
         throw new Error('同じ名前のメンバーがいます');
-      return api.create({ id, name, password, members: names });
+      return api.create({
+        id,
+        name,
+        password,
+        members: names,
+      });
     },
     onSuccess: onEnter,
   });
   return (
-    <Dialog
-      open
+    <AppDialog
       onClose={create.isPending ? undefined : onClose}
-      fullWidth
-      maxWidth="sm"
-      aria-labelledby="create-title"
+      title="部屋を作る"
+      size="md"
     >
-      <DialogTitle id="create-title">部屋を作る</DialogTitle>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (!create.isPending) create.mutate();
         }}
       >
-        <DialogContent>
-          <Stack spacing={2.5}>
+        <Modal.Body>
+          <div className="flex flex-col gap-5">
             {create.isError && (
-              <Alert severity="error">{errorMessage(create.error)}</Alert>
+              <Notice status="danger">{errorMessage(create.error)}</Notice>
             )}
-            <TextField
+            <Field
               label="部屋名"
               placeholder="例　京都旅行"
               value={name}
               autoFocus
-              required
               onChange={(event) => setName(event.target.value)}
+              isRequired
             />
-            <Stack spacing={0.25}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <TextField
-                  label="部屋ID"
-                  value={id}
-                  required
-                  fullWidth
-                  onChange={(event) => setId(event.target.value)}
-                  autoComplete="off"
-                  slotProps={{
-                    htmlInput: { autoCapitalize: 'none', spellCheck: false },
-                  }}
-                />
-                <IconButton
-                  type="button"
-                  aria-label="部屋IDを再生成"
-                  onClick={() => setId(generateRoomId())}
-                >
-                  <RefreshRounded />
-                </IconButton>
-              </Stack>
-              <FormHelperText>{codeHelp}。自由に変更できます。</FormHelperText>
-            </Stack>
-            <TextField
+            <div className="flex items-start gap-2">
+              <Field
+                label="部屋ID"
+                value={id}
+                onChange={(event) => setId(event.target.value)}
+                description={codeHelp + '。自由に変更できます。'}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                isRequired
+              />
+              <Button
+                type="button"
+                className="mt-6"
+                aria-label="部屋IDを再生成"
+                variant="tertiary"
+                isIconOnly
+                onPress={() => setId(generateRoomId())}
+              >
+                <Icon name="refresh" />
+              </Button>
+            </div>
+            <Field
               label="パスワード"
               type="password"
               value={password}
-              required
               autoComplete="new-password"
-              helperText={codeHelp}
               onChange={(event) => setPassword(event.target.value)}
+              description={codeHelp}
+              isRequired
             />
-            <Stack spacing={1.25}>
-              <Typography component="h3" variant="subtitle2">
-                メンバー
-              </Typography>
+            <div className="flex flex-col gap-[10px]">
+              <h3 className="text-sm font-semibold">メンバー</h3>
               {members.map((member, index) => (
-                <Stack
-                  key={member.key}
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: 'center' }}
-                >
-                  <TextField
+                <div key={member.key} className="flex items-end gap-2">
+                  <Field
                     label={`メンバー ${index + 1}`}
                     value={member.value}
-                    fullWidth
-                    size="small"
                     onChange={(event) =>
                       setMembers((values) =>
                         values.map((value) =>
                           value.key === member.key
-                            ? { ...value, value: event.target.value }
+                            ? {
+                                ...value,
+                                value: event.target.value,
+                              }
                             : value,
                         ),
                       )
                     }
                   />
-                  <IconButton
+                  <Button
                     type="button"
-                    disabled={members.length === 1}
                     aria-label={`メンバー ${index + 1} の欄を削除`}
-                    onClick={() =>
+                    variant="tertiary"
+                    isIconOnly
+                    isDisabled={members.length === 1}
+                    onPress={() =>
                       setMembers((values) =>
                         values.filter((value) => value.key !== member.key),
                       )
                     }
                   >
-                    <CloseRounded fontSize="small" />
-                  </IconButton>
-                </Stack>
+                    <Icon name="close" size="sm" />
+                  </Button>
+                </div>
               ))}
               <Button
                 type="button"
-                startIcon={<AddRounded />}
-                disabled={members.length >= 100}
-                sx={{ alignSelf: 'flex-start' }}
-                onClick={() => {
+                className="self-start"
+                variant="tertiary"
+                isDisabled={members.length >= 100}
+                onPress={() => {
                   setMembers((values) => [
                     ...values,
-                    { key: nextKey, value: '' },
+                    {
+                      key: nextKey,
+                      value: '',
+                    },
                   ]);
                   setNextKey((key) => key + 1);
                 }}
               >
+                <Icon name="plus" />
                 メンバーの入力欄を追加
               </Button>
-            </Stack>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button type="button" onClick={onClose} disabled={create.isPending}>
+            </div>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="tertiary"
+            isDisabled={create.isPending}
+            onPress={onClose}
+          >
             キャンセル
           </Button>
-          <Button type="submit" variant="contained" disabled={create.isPending}>
+          <Button type="submit" variant="primary" isDisabled={create.isPending}>
             {create.isPending ? '作成中…' : '部屋を作成'}
           </Button>
-        </DialogActions>
+        </Modal.Footer>
       </form>
-    </Dialog>
+    </AppDialog>
   );
 }

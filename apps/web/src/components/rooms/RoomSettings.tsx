@@ -1,20 +1,5 @@
-import {
-  Box,
-  Button,
-  Card,
-  Divider,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import {
-  AddRounded,
-  ArchiveOutlined,
-  EditOutlined,
-  PersonOutlineRounded,
-  UnarchiveOutlined,
-} from '@mui/icons-material';
+import { Button, Card } from '@heroui/react';
+import { Icon } from '@/components/ui';
 import type { Member, RoomView } from '@/api';
 import { dateTime } from '@/lib/format';
 
@@ -31,118 +16,90 @@ export default function RoomSettings({
 }) {
   const archived = Boolean(view.room.archived_at);
   return (
-    <Stack spacing={2}>
+    <div className="flex flex-col gap-4">
       <Card className="panel">
-        <Stack direction="row" className="panel-header">
-          <Typography component="h2" variant="h6">
-            部屋情報
-          </Typography>
+        <div className="panel-header flex">
+          <h2 className="panel-title">部屋情報</h2>
           <Button
-            startIcon={<EditOutlined />}
-            disabled={archived}
-            onClick={editSettings}
+            variant="tertiary"
+            isDisabled={archived}
+            onPress={editSettings}
           >
+            <Icon name="edit" />
             部屋情報を編集
           </Button>
-        </Stack>
-        <Box component="dl" className="property-list">
+        </div>
+        <dl className="property-list">
           <div>
-            <Typography component="dt" color="text.secondary">
-              部屋名
-            </Typography>
-            <Typography component="dd">{view.room.name}</Typography>
+            <dt className="text-muted">部屋名</dt>
+            <dd>{view.room.name}</dd>
           </div>
           <div>
-            <Typography component="dt" color="text.secondary">
-              部屋ID
-            </Typography>
-            <Typography component="dd">{view.room.id}</Typography>
+            <dt className="text-muted">部屋ID</dt>
+            <dd>{view.room.id}</dd>
           </div>
           <div>
-            <Typography component="dt" color="text.secondary">
-              作成日時
-            </Typography>
-            <Typography component="dd">
-              {dateTime(view.room.created_at)}
-            </Typography>
+            <dt className="text-muted">作成日時</dt>
+            <dd>{dateTime(view.room.created_at)}</dd>
           </div>
-        </Box>
+        </dl>
       </Card>
       <Card className="panel">
-        <Stack direction="row" className="panel-header">
-          <Typography component="h2" variant="h6">
-            メンバー
-          </Typography>
+        <div className="panel-header flex">
+          <h2 className="panel-title">メンバー</h2>
           <Button
-            startIcon={<AddRounded />}
-            disabled={archived || view.members.length >= 100}
-            onClick={() => editMember()}
+            variant="tertiary"
+            isDisabled={archived || view.members.length >= 100}
+            onPress={() => editMember()}
           >
+            <Icon name="plus" />
             メンバーを追加
           </Button>
-        </Stack>
-        <Stack divider={<Divider />} className="panel-list">
+        </div>
+        <div className="panel-list flex flex-col divided-list">
           {view.members.map((member) => (
-            <Stack key={member.id} direction="row" className="list-row">
-              <PersonOutlineRounded fontSize="small" color="action" />
-              <Typography sx={{ flex: 1, overflowWrap: 'anywhere' }}>
-                {member.name}
-              </Typography>
-              <Tooltip title="メンバーを編集">
-                <span>
-                  <IconButton
-                    aria-label={`${member.name}を編集`}
-                    onClick={() => editMember(member)}
-                    disabled={archived}
-                    size="small"
-                  >
-                    <EditOutlined fontSize="small" />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </Stack>
+            <div key={member.id} className="list-row flex">
+              <Icon name="person" size="sm" className="text-muted" />
+              <p className="flex-1 wrap-anywhere">{member.name}</p>
+              <Button
+                variant="ghost"
+                isIconOnly
+                size="sm"
+                aria-label={member.name + 'を編集'}
+                onPress={() => editMember(member)}
+                isDisabled={archived}
+              >
+                <Icon name="edit" size="sm" />
+              </Button>
+            </div>
           ))}
-        </Stack>
+        </div>
       </Card>
       <Card className="panel">
-        <Stack direction="row" className="panel-header">
-          <Typography component="h2" variant="h6">
-            アーカイブ履歴
-          </Typography>
-          <Button
-            startIcon={archived ? <UnarchiveOutlined /> : <ArchiveOutlined />}
-            onClick={archive}
-          >
+        <div className="panel-header flex">
+          <h2 className="panel-title">アーカイブ履歴</h2>
+          <Button variant="tertiary" onPress={archive}>
+            {archived ? <Icon name="unarchive" /> : <Icon name="archive" />}
             {archived ? 'アーカイブ解除' : 'アーカイブする'}
           </Button>
-        </Stack>
+        </div>
         {view.archive_history.length ? (
-          <Stack divider={<Divider />} className="panel-list">
+          <div className="panel-list flex flex-col divided-list">
             {view.archive_history.map((event, index) => (
-              <Stack
-                key={`${event.at}-${index}`}
-                direction="row"
-                className="list-row"
-              >
-                <Typography sx={{ flex: 1 }}>
+              <div key={`${event.at}-${index}`} className="list-row flex">
+                <p className="flex-1">
                   {event.archived ? 'アーカイブ' : 'アーカイブ解除'}
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  {dateTime(event.at)}
-                </Typography>
-              </Stack>
+                </p>
+                <p className="text-sm text-muted">{dateTime(event.at)}</p>
+              </div>
             ))}
-          </Stack>
+          </div>
         ) : (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            className="panel-note"
-          >
+          <p className="panel-note text-sm text-muted">
             アーカイブ履歴はまだありません。
-          </Typography>
+          </p>
         )}
       </Card>
-    </Stack>
+    </div>
   );
 }

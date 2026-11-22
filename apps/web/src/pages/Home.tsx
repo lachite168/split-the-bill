@@ -1,11 +1,7 @@
+import { Button } from '@heroui/react';
+import { Icon } from '@/components/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, ButtonBase, Stack, Typography } from '@mui/material';
-import {
-  AddRounded,
-  ArrowForwardRounded,
-  LoginRounded,
-} from '@mui/icons-material';
 import type { Session } from '@/api';
 import { CreateRoom } from '@/components/rooms/CreateRoom';
 import { JoinRoom } from '@/components/rooms/JoinRoom';
@@ -17,76 +13,63 @@ const roomActions = [
     key: 'create',
     label: '部屋を作る',
     description: 'メンバーを登録して、支出を記録',
-    icon: <AddRounded />,
+    icon: <Icon name="plus" />,
   },
   {
     key: 'join',
     label: 'IDで入室',
     description: '部屋IDとパスワードで参加',
-    icon: <LoginRounded />,
+    icon: <Icon name="log-in" />,
   },
 ] as const;
-
 export default function Home() {
   const enter = useRooms((state) => state.enter);
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<'create' | 'join' | null>(null);
-
   function open(session: Session) {
     enter(session);
     setDialog(null);
     void navigate(`/rooms/${session.room.id}`);
   }
-
   return (
-    <Stack spacing={{ xs: 4, md: 6 }}>
-      <Box
-        component="section"
-        className="home-intro"
-        aria-labelledby="home-title"
-      >
-        <Box>
-          <Typography component="h1" variant="h2" id="home-title">
+    <div className="flex flex-col gap-8 md:gap-12">
+      <section className="home-intro" aria-labelledby="home-title">
+        <div>
+          <h1 id="home-title" className="page-title">
             walican
-          </Typography>
-          <Typography className="home-description" color="text.secondary">
+          </h1>
+          <p className="home-description text-muted">
             グループの立替を記録して、割り勘を精算できます。
-          </Typography>
-        </Box>
-        <Box className="home-actions">
+          </p>
+        </div>
+        <div className="home-actions">
           {roomActions.map(({ key, label, description, icon }) => (
-            <ButtonBase
+            <Button
               key={key}
               className={`home-action home-action-${key}`}
               aria-labelledby={`home-action-${key}-label`}
               aria-describedby={`home-action-${key}-description`}
-              onClick={() => setDialog(key)}
+              variant={key === 'create' ? 'primary' : 'secondary'}
+              onPress={() => setDialog(key)}
             >
               <span className="section-icon">{icon}</span>
               <span className="home-action-copy">
-                <Typography
-                  component="span"
-                  variant="subtitle1"
-                  id={`home-action-${key}-label`}
-                >
+                <span id={`home-action-${key}-label`} className="font-semibold">
                   {label}
-                </Typography>
-                <Typography
-                  component="span"
-                  variant="body2"
-                  id={`home-action-${key}-description`}
-                >
+                </span>
+                <span id={`home-action-${key}-description`} className="text-sm">
                   {description}
-                </Typography>
+                </span>
               </span>
-              <ArrowForwardRounded
+              <Icon
                 className="home-action-arrow"
-                fontSize="small"
+                name="arrow-right"
+                size="sm"
               />
-            </ButtonBase>
+            </Button>
           ))}
-        </Box>
-      </Box>
+        </div>
+      </section>
 
       <RoomHistory />
       {dialog === 'create' && (
@@ -95,6 +78,6 @@ export default function Home() {
       {dialog === 'join' && (
         <JoinRoom onClose={() => setDialog(null)} onEnter={open} />
       )}
-    </Stack>
+    </div>
   );
 }

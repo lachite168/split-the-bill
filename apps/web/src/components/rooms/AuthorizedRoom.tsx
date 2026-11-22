@@ -1,13 +1,7 @@
+import { Button, Spinner, toast } from '@heroui/react';
+import { Notice } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  CircularProgress,
-  Stack,
-  Typography,
-} from '@mui/material';
-import { useSnackbar } from 'notistack';
 import { ApiError, errorMessage, roomApi } from '@/api';
 import { useRooms } from '@/store';
 import BackLink from './RoomBackLink';
@@ -24,9 +18,7 @@ export default function AuthorizedRoom({
   const access = roomApi(id, token);
   const client = useQueryClient();
   const queryKey = ['room', id, token];
-  const { enqueueSnackbar } = useSnackbar();
   const [dialog, setDialog] = useState<DialogState | null>(null);
-
   const opening = useQuery({
     queryKey: ['open-room', id, token],
     staleTime: 0,
@@ -51,55 +43,45 @@ export default function AuthorizedRoom({
     if (error instanceof ApiError && error.status === 401)
       useRooms.getState().expire(id, token);
   }, [error, id, token]);
-
   const summary = room.data?.room;
   useEffect(() => {
     if (summary) useRooms.getState().remember(summary);
   }, [summary]);
-
   function saved(message: string, warnings: string[] = []) {
     setDialog(null);
     void client.invalidateQueries({ queryKey });
     void client.invalidateQueries({ queryKey: ['room-summary', id, token] });
-    enqueueSnackbar(message, { variant: 'success' });
-    warnings.forEach((warning) =>
-      enqueueSnackbar(warning, { variant: 'warning', autoHideDuration: 6500 }),
-    );
+    toast.success(message, { timeout: 3500 });
+    warnings.forEach((warning) => toast.warning(warning, { timeout: 6500 }));
   }
-
   const view = room.data;
   if (!opening.isSuccess || !view) {
     return (
-      <Stack spacing={2}>
+      <div className="flex flex-col gap-4">
         <BackLink />
         {error ? (
-          <Alert
-            severity="error"
+          <Notice
             action={
               <Button
-                color="inherit"
-                onClick={() =>
+                variant="tertiary"
+                onPress={() =>
                   void (opening.isError ? opening.refetch() : room.refetch())
                 }
               >
                 再試行
               </Button>
             }
+            status="danger"
           >
             {errorMessage(error)}
-          </Alert>
+          </Notice>
         ) : (
-          <Stack
-            direction="row"
-            spacing={1.5}
-            sx={{ alignItems: 'center' }}
-            role="status"
-          >
-            <CircularProgress size={22} aria-hidden="true" />
-            <Typography color="text.secondary">部屋を読み込み中…</Typography>
-          </Stack>
+          <div role="status" className="items-center flex gap-3">
+            <Spinner size="sm" aria-hidden="true" />
+            <p className="text-muted">部屋を読み込み中…</p>
+          </div>
         )}
-      </Stack>
+      </div>
     );
   }
   return (

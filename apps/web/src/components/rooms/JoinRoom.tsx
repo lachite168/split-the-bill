@@ -1,23 +1,22 @@
+import { Button, Modal } from '@heroui/react';
+import { Field, AppDialog, Notice } from '@/components/ui';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { api, errorMessage, type Session } from '@/api';
 import type { FormEvent } from 'react';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { roomCodeHelp as codeHelp, roomCode } from '@/lib/format';
 
-type Props = { onClose: () => void; onEnter: (session: Session) => void };
-
-export function JoinRoom({ id, onClose, onEnter }: Props & { id?: string }) {
+type Props = {
+  onClose: () => void;
+  onEnter: (session: Session) => void;
+};
+export function JoinRoom({
+  id,
+  onClose,
+  onEnter,
+}: Props & {
+  id?: string;
+}) {
   const [roomId, setRoomId] = useState(id ?? '');
   const [password, setPassword] = useState('');
   const join = useMutation({
@@ -35,57 +34,57 @@ export function JoinRoom({ id, onClose, onEnter }: Props & { id?: string }) {
     if (!join.isPending) join.mutate();
   }
   return (
-    <Dialog
-      open
+    <AppDialog
       onClose={join.isPending ? undefined : onClose}
-      fullWidth
-      maxWidth="xs"
-      aria-labelledby="join-title"
+      title="部屋に入室"
     >
-      <DialogTitle id="join-title">部屋に入室</DialogTitle>
       <form onSubmit={submit}>
-        <DialogContent>
-          <Stack spacing={2.5}>
+        <Modal.Body>
+          <div className="flex flex-col gap-5">
             {id && (
-              <Typography color="text.secondary">
+              <p className="text-muted">
                 共有されたパスワードを入力してください。
-              </Typography>
+              </p>
             )}
             {join.isError && (
-              <Alert severity="error">{errorMessage(join.error)}</Alert>
+              <Notice status="danger">{errorMessage(join.error)}</Notice>
             )}
-            <TextField
+            <Field
               label="部屋ID"
               value={roomId}
               autoFocus={!id}
-              required
               onChange={(event) => setRoomId(event.target.value)}
-              slotProps={{
-                input: { readOnly: Boolean(id) },
-                htmlInput: { autoCapitalize: 'none', spellCheck: false },
-              }}
               autoComplete="off"
+              readOnly={Boolean(id)}
+              autoCapitalize="none"
+              spellCheck={false}
+              isRequired
             />
-            <TextField
+            <Field
               label="パスワード"
               type="password"
-              required
               autoFocus={Boolean(id)}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
+              isRequired
             />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button type="button" onClick={onClose} disabled={join.isPending}>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="tertiary"
+            isDisabled={join.isPending}
+            onPress={onClose}
+          >
             キャンセル
           </Button>
-          <Button type="submit" variant="contained" disabled={join.isPending}>
+          <Button type="submit" variant="primary" isDisabled={join.isPending}>
             {join.isPending ? '確認中…' : '入室する'}
           </Button>
-        </DialogActions>
+        </Modal.Footer>
       </form>
-    </Dialog>
+    </AppDialog>
   );
 }

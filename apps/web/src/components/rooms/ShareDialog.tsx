@@ -1,17 +1,6 @@
+import { Button, Modal, toast } from '@heroui/react';
+import { Field, AppDialog, Notice, Icon } from '@/components/ui';
 import { useState } from 'react';
-import { useSnackbar } from 'notistack';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import { ContentCopyRounded } from '@mui/icons-material';
 
 export default function ShareDialog({
   id,
@@ -22,39 +11,33 @@ export default function ShareDialog({
 }) {
   const url = new URL(`/rooms/${id}`, window.location.origin).href;
   const [failed, setFailed] = useState(false);
-  const { enqueueSnackbar } = useSnackbar();
   return (
-    <Dialog
-      open
-      fullWidth
-      maxWidth="sm"
-      onClose={onClose}
-      aria-labelledby="share-title"
-    >
-      <DialogTitle id="share-title">部屋を共有</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2}>
-          <Typography color="text.secondary">
+    <AppDialog onClose={onClose} title="部屋を共有" size="md">
+      <Modal.Body>
+        <div className="flex flex-col gap-4">
+          <p className="text-muted">
             リンクと部屋のパスワードを参加者に共有してください。
-          </Typography>
-          <TextField
+          </p>
+          <Field
             label="共有URL"
-            fullWidth
             value={url}
             onFocus={(event) => event.target.select()}
-            slotProps={{ input: { readOnly: true } }}
+            readOnly
           />
           {failed && (
-            <Alert severity="info">共有URLを選択してコピーしてください。</Alert>
+            <Notice status="accent">
+              共有URLを選択してコピーしてください。
+            </Notice>
           )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>閉じる</Button>
+        </div>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="tertiary" onPress={onClose}>
+          閉じる
+        </Button>
         <Button
-          variant="contained"
-          startIcon={<ContentCopyRounded />}
-          onClick={() => {
+          variant="primary"
+          onPress={() => {
             if (!navigator.clipboard) {
               setFailed(true);
               return;
@@ -62,17 +45,16 @@ export default function ShareDialog({
             void navigator.clipboard.writeText(url).then(
               () => {
                 setFailed(false);
-                enqueueSnackbar('共有リンクをコピーしました', {
-                  variant: 'success',
-                });
+                toast.success('共有リンクをコピーしました', { timeout: 3500 });
               },
               () => setFailed(true),
             );
           }}
         >
+          <Icon name="copy" />
           リンクをコピー
         </Button>
-      </DialogActions>
-    </Dialog>
+      </Modal.Footer>
+    </AppDialog>
   );
 }

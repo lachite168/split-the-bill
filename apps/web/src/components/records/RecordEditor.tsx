@@ -1,15 +1,7 @@
+import { Button, Modal } from '@heroui/react';
+import { AppDialog, Notice } from '@/components/ui';
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Alert,
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-} from '@mui/material';
 import {
   ApiError,
   errorMessage,
@@ -21,8 +13,9 @@ import { operationId, recordLabels } from '@/lib/format';
 import RecordFields from './RecordFields';
 import { useRecordDraft, type EditorTarget } from './useRecordDraft';
 
-type Result = { warnings: string[] };
-
+type Result = {
+  warnings: string[];
+};
 type Props = {
   target: EditorTarget;
   members: Member[];
@@ -33,7 +26,6 @@ type Props = {
   onClose: () => void;
   onSaved: (warnings: string[]) => void;
 };
-
 export default function RecordEditor({
   target,
   members,
@@ -58,7 +50,11 @@ export default function RecordEditor({
     const operation =
       stored && JSON.stringify(stored.input) === JSON.stringify(input)
         ? stored
-        : { key: operationId(), input, uncertain: false };
+        : {
+            key: operationId(),
+            input,
+            uncertain: false,
+          };
     attempt.current = operation;
     try {
       const result = await addRecord(input, operation.key);
@@ -71,7 +67,6 @@ export default function RecordEditor({
       throw error;
     }
   }
-
   const mutation = useMutation({
     mutationFn: () =>
       save(attempt.current?.uncertain ? attempt.current.input : readInput()),
@@ -80,18 +75,15 @@ export default function RecordEditor({
   const busy = mutation.isPending;
   const disabled = busy || uncertain;
   return (
-    <Dialog
-      open
+    <AppDialog
       onClose={disabled ? undefined : onClose}
-      fullWidth
-      maxWidth="sm"
-      aria-labelledby="record-editor-title"
-    >
-      <DialogTitle id="record-editor-title">
-        {target.type === 'edit'
+      title={
+        target.type === 'edit'
           ? `${recordLabels[kind]}を編集`
-          : `${recordLabels[kind]}を記録`}
-      </DialogTitle>
+          : `${recordLabels[kind]}を記録`
+      }
+      size="md"
+    >
       <form
         noValidate
         onSubmit={(event) => {
@@ -99,43 +91,44 @@ export default function RecordEditor({
           if (!busy && (!archived || uncertain)) mutation.mutate();
         }}
       >
-        <DialogContent>
-          <Stack spacing={2.25}>
+        <Modal.Body>
+          <div className="flex flex-col gap-[18px]">
             {archived && (
-              <Alert severity="warning">
+              <Notice status="warning">
                 部屋がアーカイブされました。編集を再開するにはアーカイブを解除してください。
-              </Alert>
+              </Notice>
             )}
             {mutation.isError && (
-              <Alert severity="error">{errorMessage(mutation.error)}</Alert>
+              <Notice status="danger">{errorMessage(mutation.error)}</Notice>
             )}
             {uncertain && (
-              <Alert severity="warning">
+              <Notice status="warning">
                 保存結果を確認できませんでした。同じ入力で再送すると、二重登録せずに結果を確認できます。
-              </Alert>
+              </Notice>
             )}
-            <Box
-              component="fieldset"
-              disabled={disabled}
-              sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}
-            >
+            <fieldset disabled={disabled} className="m-0 p-0 border-0 min-w-0">
               <RecordFields draft={draft} target={target} disabled={disabled} />
-            </Box>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button type="button" onClick={onClose} disabled={busy}>
+            </fieldset>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="tertiary"
+            isDisabled={busy}
+            onPress={onClose}
+          >
             {uncertain ? '閉じて記録一覧を確認' : 'キャンセル'}
           </Button>
           <Button
-            variant="contained"
+            variant="primary"
             type="submit"
-            disabled={busy || (archived && !uncertain)}
+            isDisabled={busy || (archived && !uncertain)}
           >
             {busy ? '保存中…' : uncertain ? '同じ入力で再送' : '保存する'}
           </Button>
-        </DialogActions>
+        </Modal.Footer>
       </form>
-    </Dialog>
+    </AppDialog>
   );
 }

@@ -1,6 +1,6 @@
+import { Notice } from '@/components/ui';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Stack } from '@mui/material';
 import AuthorizedRoom from '@/components/rooms/AuthorizedRoom';
 import BackLink from '@/components/rooms/RoomBackLink';
 import { JoinRoom } from '@/components/rooms/JoinRoom';
@@ -13,19 +13,19 @@ export default function Room() {
   const token = useRooms((state) => state.rooms[normalized]?.session?.token);
   const enter = useRooms((state) => state.enter);
   const navigate = useNavigate();
-
   useEffect(() => {
     if (id !== normalized && roomCode.test(id)) {
-      void navigate(`/rooms/${normalized}`, { replace: true });
+      void navigate(`/rooms/${normalized}`, {
+        replace: true,
+      });
     }
   }, [id, navigate, normalized]);
-
   if (!roomCode.test(id))
     return (
-      <Stack spacing={2}>
+      <div className="flex flex-col gap-4">
         <BackLink />
-        <Alert severity="error">部屋IDの形式が正しくありません。</Alert>
-      </Stack>
+        <Notice status="danger">部屋IDの形式が正しくありません。</Notice>
+      </div>
     );
   if (token)
     return (
@@ -35,9 +35,8 @@ export default function Room() {
         token={token}
       />
     );
-
   return (
-    <Stack spacing={2}>
+    <div className="flex flex-col gap-4">
       <BackLink />
       <JoinRoom
         key={normalized}
@@ -47,6 +46,6 @@ export default function Room() {
           void navigate('/');
         }}
       />
-    </Stack>
+    </div>
   );
 }

@@ -1,41 +1,19 @@
-import { useState } from 'react';
-import {
-  Box,
-  Button,
-  ButtonBase,
-  Card,
-  Divider,
-  ListItemIcon,
-  Menu,
-  MenuItem,
-  Stack,
-  Typography,
-} from '@mui/material';
-import {
-  AddRounded,
-  ChevronRightRounded,
-  ExpandMoreRounded,
-  PaymentsOutlined,
-  ReceiptLongOutlined,
-  ReplayRounded,
-  SwapHorizRounded,
-} from '@mui/icons-material';
+import { Button, Card, Dropdown } from '@heroui/react';
+import { Icon } from '@/components/ui';
 import type { MoneyRecord, RoomView } from '@/api';
 import { dateTime, recordLabels, yen } from '@/lib/format';
 import { memberName } from '@/lib/members';
 
 const recordIcons = {
-  expense: <ReceiptLongOutlined fontSize="small" />,
-  refund: <ReplayRounded fontSize="small" />,
-  settlement: <SwapHorizRounded fontSize="small" />,
+  expense: <Icon name="receipt" size="sm" />,
+  refund: <Icon name="replay" size="sm" />,
+  settlement: <Icon name="swap" size="sm" />,
 };
-
 export function recordTitle(record: MoneyRecord) {
   return record.input.kind === 'expense'
     ? record.input.title
     : recordLabels[record.input.kind];
 }
-
 export function RecordsPanel({
   view,
   onOpen,
@@ -45,74 +23,51 @@ export function RecordsPanel({
   onOpen: (record: MoneyRecord) => void;
   onAdd: (kind: MoneyRecord['input']['kind']) => void;
 }) {
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const archived = Boolean(view.room.archived_at);
-
-  function addOtherRecord(kind: 'refund' | 'settlement') {
-    setMenuAnchor(null);
-    onAdd(kind);
-  }
-
   return (
     <Card className="panel">
-      <Stack direction="row" className="panel-header">
-        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'baseline' }}>
-          <Typography component="h2" variant="h6">
-            記録一覧
-          </Typography>
-          <Typography color="text.secondary" variant="body2">
-            {view.records.length}件
-          </Typography>
-        </Stack>
+      <div className="panel-header flex">
+        <div className="items-baseline flex gap-[10px]">
+          <h2 className="panel-title">記録一覧</h2>
+          <p className="text-sm text-muted">{view.records.length}件</p>
+        </div>
         {!archived && (
           <div className="record-actions">
-            <Button
-              variant="contained"
-              startIcon={<AddRounded />}
-              onClick={() => onAdd('expense')}
-            >
+            <Button variant="primary" onPress={() => onAdd('expense')}>
+              <Icon name="plus" />
               支出を追加
             </Button>
-            <Button
-              variant="outlined"
-              endIcon={<ExpandMoreRounded />}
-              id="other-records-button"
-              aria-haspopup="menu"
-              aria-controls={menuAnchor ? 'other-records-menu' : undefined}
-              aria-expanded={Boolean(menuAnchor)}
-              onClick={(event) => setMenuAnchor(event.currentTarget)}
-            >
-              その他の記録
-            </Button>
-            <Menu
-              anchorEl={menuAnchor}
-              open={Boolean(menuAnchor)}
-              onClose={() => setMenuAnchor(null)}
-              slotProps={{
-                list: {
-                  id: 'other-records-menu',
-                  'aria-labelledby': 'other-records-button',
-                },
-              }}
-            >
-              <MenuItem onClick={() => addOtherRecord('refund')}>
-                <ListItemIcon>
-                  <ReplayRounded fontSize="small" />
-                </ListItemIcon>
-                返金を追加
-              </MenuItem>
-              <MenuItem onClick={() => addOtherRecord('settlement')}>
-                <ListItemIcon>
-                  <PaymentsOutlined fontSize="small" />
-                </ListItemIcon>
-                精算を記録
-              </MenuItem>
-            </Menu>
+            <Dropdown>
+              <Button variant="outline">
+                その他の記録
+                <Icon name="chevron-down" size="sm" />
+              </Button>
+              <Dropdown.Popover placement="bottom end">
+                <Dropdown.Menu aria-label="その他の記録">
+                  <Dropdown.Item
+                    id="refund"
+                    textValue="返金を追加"
+                    onAction={() => onAdd('refund')}
+                  >
+                    <Icon name="replay" size="sm" />
+                    返金を追加
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    id="settlement"
+                    textValue="精算を記録"
+                    onAction={() => onAdd('settlement')}
+                  >
+                    <Icon name="payments" size="sm" />
+                    精算を記録
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
           </div>
         )}
-      </Stack>
+      </div>
       {view.records.length ? (
-        <Stack divider={<Divider />} className="panel-list">
+        <div className="panel-list flex flex-col divided-list">
           {view.records.map((record) => {
             const input = record.input;
             const party =
@@ -122,59 +77,47 @@ export function RecordsPanel({
                   ? memberName(view.members, input.recipient_id)
                   : `${memberName(view.members, input.from_id)} → ${memberName(view.members, input.to_id)}`;
             return (
-              <ButtonBase
+              <Button
                 key={record.id}
                 className="record-row"
-                onClick={() => onOpen(record)}
+                variant="ghost"
+                onPress={() => onOpen(record)}
               >
-                <Box className={`section-icon record-icon ${input.kind}`}>
+                <span className={`section-icon record-icon ${input.kind}`}>
                   {recordIcons[input.kind]}
-                </Box>
-                <Box className="record-label">
-                  <Typography
-                    variant="subtitle2"
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
+                </span>
+                <span className="record-label">
+                  <span className="block wrap-anywhere text-sm font-semibold">
                     {recordTitle(record)}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
+                  </span>
+                  <span className="block wrap-anywhere text-xs text-muted">
                     {party} ・ {dateTime(record.created_at)}
-                  </Typography>
-                </Box>
-                <Typography
-                  variant="subtitle2"
-                  className="money"
-                  sx={{ overflowWrap: 'anywhere' }}
-                >
+                  </span>
+                </span>
+                <span className="money wrap-anywhere text-sm font-semibold">
                   {yen(input.amount)}
-                </Typography>
-                <ChevronRightRounded
-                  color="action"
-                  fontSize="small"
-                  className="row-chevron"
+                </span>
+                <Icon
+                  className="row-chevron text-muted"
+                  name="chevron-right"
+                  size="sm"
                 />
-              </ButtonBase>
+              </Button>
             );
           })}
-        </Stack>
+        </div>
       ) : (
-        <Box className="empty-state panel-empty">
-          <Box className="section-icon">
-            <ReceiptLongOutlined />
-          </Box>
-          <Typography component="h3" variant="subtitle1">
-            まだ記録がありません
-          </Typography>
+        <div className="empty-state panel-empty">
+          <div className="section-icon">
+            <Icon name="receipt" />
+          </div>
+          <h3 className="font-semibold">まだ記録がありません</h3>
           {!archived && (
-            <Typography color="text.secondary" variant="body2">
+            <p className="text-sm text-muted">
               「支出を追加」から、誰が何にいくら立て替えたかを記録できます。
-            </Typography>
+            </p>
           )}
-        </Box>
+        </div>
       )}
     </Card>
   );

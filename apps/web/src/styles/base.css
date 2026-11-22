@@ -1,3 +1,9 @@
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
+}
+
 a,
 button {
   -webkit-tap-highlight-color: transparent;
@@ -5,11 +11,11 @@ button {
 
 ::selection {
   background: var(--walican-tint);
-  color: var(--walican-fg);
+  color: var(--foreground);
 }
 
 :where(a, button, [role='button']):focus-visible {
-  outline: 2px solid var(--walican-fg);
+  outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -20,7 +26,7 @@ button {
   left: 8px;
   padding: 12px 16px;
   border-radius: 8px;
-  color: var(--walican-fg);
+  color: var(--foreground);
   background: var(--walican-surface);
   transform: translateY(calc(-100% - 12px));
 }
@@ -35,25 +41,31 @@ button {
   min-height: 100dvh;
 }
 
+.app-container {
+  width: min(calc(100% - clamp(32px, 7vw, 80px)), 1120px);
+  margin-inline: auto;
+}
+
 .app-header {
   border-bottom: 1px solid var(--walican-line);
   background: var(--walican-surface);
 }
 
 .header-inner {
+  display: flex;
   min-height: 64px;
   align-items: center;
   justify-content: space-between;
 }
 
-.header-inner .wordmark {
+.wordmark {
   display: inline-flex;
   gap: 10px;
   align-items: center;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 1.4rem;
   font-weight: 800;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
 }
 
 .brand-icon,
@@ -63,26 +75,25 @@ button {
   width: 42px;
   height: 42px;
   flex: none;
-  border-radius: 10px;
-  color: var(--walican-fg);
+  border-radius: 14px;
+  color: var(--accent);
   background: var(--walican-tint);
 }
 
 .brand-icon {
   width: 36px;
   height: 36px;
-  color: #fff;
-  background: var(--walican-accent);
+  color: var(--accent-foreground);
+  background: var(--accent);
 }
 
 .brand-icon svg {
-  width: 21px;
   transform: rotate(90deg);
 }
 
 .app-main {
   flex: 1;
-  padding-block: clamp(24px, 4vw, 44px) 56px;
+  padding-block: clamp(24px, 4vw, 48px) 56px;
 }
 
 .app-main:focus {
@@ -90,9 +101,94 @@ button {
 }
 
 .app-footer {
-  display: flex !important;
+  display: flex;
   justify-content: space-between;
   gap: 12px;
   border-top: 1px solid var(--walican-line);
   padding-block: 16px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.app-footer a:hover,
+.text-link {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.page-title {
+  font-size: clamp(1.9rem, 4.5vw, 3rem);
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.section-title {
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.panel-title {
+  font-size: 1.125rem;
+  font-weight: 720;
+  line-height: 1.35;
+}
+
+.button {
+  min-height: 44px;
+}
+
+.button--icon-only {
+  min-width: 44px;
+}
+
+.card {
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--walican-line);
+  border-radius: 22px;
+  background: var(--walican-surface);
+  color: var(--foreground);
+  overflow: hidden;
+}
+
+.divided-list > * + * {
+  border-top: 1px solid var(--walican-line);
+}
+
+.text-field .input,
+.text-field .textarea,
+.select__trigger {
+  min-height: 44px;
+}
+
+.app-dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app-dialog .modal__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.app-dialog .modal__footer {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.back-link {
+  display: inline-flex;
+  width: fit-content;
+  min-height: 44px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+}
+
+.back-link:hover {
+  color: var(--accent);
 }

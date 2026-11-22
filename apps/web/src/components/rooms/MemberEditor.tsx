@@ -1,15 +1,7 @@
+import { Button, Modal } from '@heroui/react';
+import { Field, AppDialog, Notice } from '@/components/ui';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-} from '@mui/material';
 import { errorMessage, type Member } from '@/api';
 import { textWithin } from '@/lib/format';
 
@@ -38,65 +30,64 @@ export function MemberEditor({
     onSuccess: onDone,
   });
   return (
-    <Dialog
-      open
-      fullWidth
-      maxWidth="xs"
+    <AppDialog
       onClose={mutation.isPending ? undefined : onClose}
-      aria-labelledby="member-title"
+      title={member ? 'メンバーを編集' : 'メンバーを追加'}
     >
-      <DialogTitle id="member-title">
-        {member ? 'メンバーを編集' : 'メンバーを追加'}
-      </DialogTitle>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (!archived && !mutation.isPending) mutation.mutate();
         }}
       >
-        <DialogContent>
-          <Stack spacing={2.5}>
+        <Modal.Body>
+          <div className="flex flex-col gap-5">
             {archived && (
-              <Alert severity="warning">
+              <Notice status="warning">
                 部屋がアーカイブされました。編集するには解除してください。
-              </Alert>
+              </Notice>
             )}
             {mutation.isError && (
-              <Alert severity="error">{errorMessage(mutation.error)}</Alert>
+              <Notice status="danger">{errorMessage(mutation.error)}</Notice>
             )}
-            <TextField
+            <Field
               label="メンバー名"
               autoFocus
-              required
               value={name}
               onChange={(event) => setName(event.target.value)}
+              isRequired
             />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
           {onDelete && (
             <Button
               type="button"
-              color="error"
-              sx={{ mr: 'auto' }}
-              onClick={onDelete}
-              disabled={archived || mutation.isPending}
+              className="mr-auto"
+              variant="danger-soft"
+              isDisabled={archived || mutation.isPending}
+              onPress={onDelete}
             >
               削除
             </Button>
           )}
-          <Button type="button" onClick={onClose} disabled={mutation.isPending}>
+          <Button
+            type="button"
+            variant="tertiary"
+            isDisabled={mutation.isPending}
+            onPress={onClose}
+          >
             キャンセル
           </Button>
           <Button
             type="submit"
-            variant="contained"
-            disabled={archived || mutation.isPending}
+            variant="primary"
+            isDisabled={archived || mutation.isPending}
           >
             {mutation.isPending ? '保存中…' : '保存する'}
           </Button>
-        </DialogActions>
+        </Modal.Footer>
       </form>
-    </Dialog>
+    </AppDialog>
   );
 }

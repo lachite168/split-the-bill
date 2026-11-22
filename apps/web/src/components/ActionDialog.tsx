@@ -1,14 +1,6 @@
+import { Button, Modal } from '@heroui/react';
+import { AppDialog, Notice } from '@/components/ui';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  Typography,
-} from '@mui/material';
 import { errorMessage } from '@/api';
 
 export function ActionDialog({
@@ -28,37 +20,37 @@ export function ActionDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const mutation = useMutation({ mutationFn: action, onSuccess: onDone });
+  const mutation = useMutation({
+    mutationFn: action,
+    onSuccess: onDone,
+  });
   return (
-    <Dialog
-      open
-      fullWidth
-      maxWidth="xs"
-      onClose={mutation.isPending ? undefined : onClose}
-      aria-labelledby="confirm-title"
-    >
-      <DialogTitle id="confirm-title">{title}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={1.5}>
+    <AppDialog onClose={mutation.isPending ? undefined : onClose} title={title}>
+      <Modal.Body>
+        <div className="flex flex-col gap-3">
           {mutation.isError && (
-            <Alert severity="error">{errorMessage(mutation.error)}</Alert>
+            <Notice status="danger">{errorMessage(mutation.error)}</Notice>
           )}
-          <Typography color="text.secondary">{description}</Typography>
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={mutation.isPending} autoFocus>
+          <p className="text-muted">{description}</p>
+        </div>
+      </Modal.Body>
+      <Modal.Footer>
+        <Button
+          autoFocus
+          variant="tertiary"
+          isDisabled={mutation.isPending}
+          onPress={onClose}
+        >
           キャンセル
         </Button>
         <Button
-          onClick={() => mutation.mutate()}
-          disabled={mutation.isPending}
-          variant="contained"
-          color={danger ? 'error' : 'primary'}
+          variant={danger ? 'danger' : 'primary'}
+          isDisabled={mutation.isPending}
+          onPress={() => mutation.mutate()}
         >
           {mutation.isPending ? '処理中…' : label}
         </Button>
-      </DialogActions>
-    </Dialog>
+      </Modal.Footer>
+    </AppDialog>
   );
 }

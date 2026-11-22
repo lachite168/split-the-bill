@@ -1,4 +1,5 @@
-import { Button, Dialog, DialogActions, DialogTitle } from '@mui/material';
+import { Button, Modal } from '@heroui/react';
+import { AppDialog } from '@/components/ui';
 import type { Member, MoneyRecord, RoomView, roomApi } from '@/api';
 import { ActionDialog } from '@/components/ActionDialog';
 import { RecordDetail } from '@/components/records/RecordDetail';
@@ -10,12 +11,25 @@ import { SettingsEditor } from './SettingsEditor';
 import ShareDialog from './ShareDialog';
 
 export type DialogState =
-  | { type: 'share' | 'settings' | 'archive' }
-  | { type: 'member'; member?: Member }
-  | { type: 'delete-member'; member: Member }
-  | { type: 'record'; target: EditorTarget }
-  | { type: 'record-detail' | 'delete-record'; record: MoneyRecord };
-
+  | {
+      type: 'share' | 'settings' | 'archive';
+    }
+  | {
+      type: 'member';
+      member?: Member;
+    }
+  | {
+      type: 'delete-member';
+      member: Member;
+    }
+  | {
+      type: 'record';
+      target: EditorTarget;
+    }
+  | {
+      type: 'record-detail' | 'delete-record';
+      record: MoneyRecord;
+    };
 export default function RoomDialogs({
   view,
   access,
@@ -86,7 +100,10 @@ export default function RoomDialogs({
           onDelete={
             dialog.member
               ? () =>
-                  setDialog({ type: 'delete-member', member: dialog.member! })
+                  setDialog({
+                    type: 'delete-member',
+                    member: dialog.member!,
+                  })
               : undefined
           }
         />
@@ -123,20 +140,27 @@ export default function RoomDialogs({
             onEdit={() =>
               setDialog({
                 type: 'record',
-                target: { type: 'edit', record: activeRecord },
+                target: {
+                  type: 'edit',
+                  record: activeRecord,
+                },
               })
             }
             onDelete={() =>
-              setDialog({ type: 'delete-record', record: activeRecord })
+              setDialog({
+                type: 'delete-record',
+                record: activeRecord,
+              })
             }
           />
         ) : (
-          <Dialog open fullWidth maxWidth="xs" onClose={close}>
-            <DialogTitle>記録は削除されました</DialogTitle>
-            <DialogActions>
-              <Button onClick={close}>閉じる</Button>
-            </DialogActions>
-          </Dialog>
+          <AppDialog onClose={close} title="記録は削除されました" size="sm">
+            <Modal.Footer>
+              <Button variant="tertiary" onPress={close}>
+                閉じる
+              </Button>
+            </Modal.Footer>
+          </AppDialog>
         ))}
       {dialog?.type === 'delete-record' && (
         <ActionDialog

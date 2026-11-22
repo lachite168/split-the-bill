@@ -1,16 +1,7 @@
+import { Button, Modal } from '@heroui/react';
+import { Field, AppDialog, Notice } from '@/components/ui';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
 import { errorMessage } from '@/api';
 import { roomCode, textWithin } from '@/lib/format';
 
@@ -43,65 +34,66 @@ export function SettingsEditor({
     onSuccess: onDone,
   });
   return (
-    <Dialog
-      open
-      fullWidth
-      maxWidth="xs"
+    <AppDialog
       onClose={mutation.isPending ? undefined : onClose}
-      aria-labelledby="settings-title"
+      title="部屋情報を編集"
     >
-      <DialogTitle id="settings-title">部屋情報を編集</DialogTitle>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (!archived && !mutation.isPending) mutation.mutate();
         }}
       >
-        <DialogContent>
-          <Stack spacing={2.5}>
+        <Modal.Body>
+          <div className="flex flex-col gap-5">
             {archived && (
-              <Alert severity="warning">
+              <Notice status="warning">
                 部屋がアーカイブされました。編集するには解除してください。
-              </Alert>
+              </Notice>
             )}
             {mutation.isError && (
-              <Alert severity="error">{errorMessage(mutation.error)}</Alert>
+              <Notice status="danger">{errorMessage(mutation.error)}</Notice>
             )}
-            <TextField
+            <Field
               label="部屋名"
               autoFocus
-              required
               value={roomName}
               onChange={(event) => setRoomName(event.target.value)}
+              isRequired
             />
-            <TextField
+            <Field
               label="新しいパスワード（任意）"
               type="password"
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              helperText="空欄の場合は現在のパスワードを使います。"
+              description="空欄の場合は現在のパスワードを使います。"
             />
             {password && (
-              <Typography variant="body2" color="text.secondary">
+              <p className="text-sm text-muted">
                 入室済みのブラウザは引き続き部屋を開けます。
-              </Typography>
+              </p>
             )}
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button type="button" onClick={onClose} disabled={mutation.isPending}>
+          </div>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="tertiary"
+            isDisabled={mutation.isPending}
+            onPress={onClose}
+          >
             キャンセル
           </Button>
           <Button
             type="submit"
-            variant="contained"
-            disabled={archived || mutation.isPending}
+            variant="primary"
+            isDisabled={archived || mutation.isPending}
           >
             {mutation.isPending ? '保存中…' : '保存する'}
           </Button>
-        </DialogActions>
+        </Modal.Footer>
       </form>
-    </Dialog>
+    </AppDialog>
   );
 }

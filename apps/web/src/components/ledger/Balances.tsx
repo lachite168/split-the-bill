@@ -1,4 +1,4 @@
-import { Avatar, Card, Divider, Stack, Typography } from '@mui/material';
+import { Card, Avatar } from '@heroui/react';
 import type { RoomView } from '@/api';
 import { exactYen, roundYen, yen } from '@/lib/format';
 import { memberName } from '@/lib/members';
@@ -6,52 +6,39 @@ import { memberName } from '@/lib/members';
 export function Balances({ view }: { view: RoomView }) {
   return (
     <Card className="panel">
-      <Stack direction="row" className="panel-header">
-        <Typography component="h2" variant="h6">
-          メンバーの残高
-        </Typography>
-      </Stack>
-      <Stack divider={<Divider />} className="panel-list">
+      <div className="panel-header flex">
+        <h2 className="panel-title">メンバーの残高</h2>
+      </div>
+      <div className="panel-list flex flex-col divided-list">
         {view.ledger.balances.map(({ member_id, amount }) => {
           const name = memberName(view.members, member_id);
           const rounded = roundYen(amount);
           const sign = Math.sign(amount.whole || amount.numerator);
           return (
-            <Stack key={member_id} direction="row" className="list-row">
+            <div key={member_id} className="list-row flex">
               <Avatar className="member-avatar" aria-hidden="true">
-                {Array.from(name)[0]}
+                <Avatar.Fallback>{Array.from(name)[0]}</Avatar.Fallback>
               </Avatar>
-              <Typography
-                sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}
-              >
-                {name}
-              </Typography>
-              <Stack
-                sx={{
-                  textAlign: 'right',
-                  minWidth: 0,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                <Typography
-                  className="money"
-                  variant="subtitle2"
-                  color={sign > 0 ? 'primary' : 'text.primary'}
+              <p className="flex-1 min-w-0 wrap-anywhere">{name}</p>
+              <div className="text-right min-w-0 wrap-anywhere flex flex-col">
+                <p
+                  className="money text-sm font-semibold"
+                  data-credit={sign > 0 || undefined}
                 >
                   {rounded > 0 ? '+' : ''}
                   {yen(rounded)}
-                </Typography>
+                </p>
                 {sign !== 0 && (
-                  <Typography color="text.secondary" variant="caption">
+                  <p className="text-xs text-muted">
                     {sign > 0 ? '受け取り' : '支払い'}
                     {amount.numerator !== 0 ? ` ・ ${exactYen(amount)}` : ''}
-                  </Typography>
+                  </p>
                 )}
-              </Stack>
-            </Stack>
+              </div>
+            </div>
           );
         })}
-      </Stack>
+      </div>
     </Card>
   );
 }

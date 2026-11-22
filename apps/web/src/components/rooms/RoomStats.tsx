@@ -1,9 +1,5 @@
-import { Card, Typography } from '@mui/material';
-import {
-  PeopleOutlineRounded,
-  ReceiptLongOutlined,
-  ReplayRounded,
-} from '@mui/icons-material';
+import { Card } from '@heroui/react';
+import { Icon } from '@/components/ui';
 import type { RoomView } from '@/api';
 import { yen } from '@/lib/format';
 
@@ -13,37 +9,34 @@ export default function RoomStats({ view }: { view: RoomView }) {
       key: 'expense',
       label: '支出合計',
       value: yen(view.ledger.expense_total),
-      icon: <ReceiptLongOutlined />,
+      icon: <Icon name="receipt" />,
     },
     {
       key: 'refund',
       label: '返金合計',
       value: yen(view.ledger.refund_total),
-      icon: <ReplayRounded />,
+      icon: <Icon name="replay" />,
     },
     {
       key: 'members',
       label: 'メンバー',
       value: `${view.members.length}人`,
-      icon: <PeopleOutlineRounded />,
+      icon: <Icon name="people" />,
     },
   ];
-
   return (
-    <Card className="room-stats" component="dl" aria-label="部屋の概要">
-      {values.map(({ key, label, value, icon }) => (
-        <div key={key} className="room-stat">
-          <span className="section-icon">{icon}</span>
-          <div className="stat-content">
-            <Typography component="dt" color="text.secondary" variant="body2">
-              {label}
-            </Typography>
-            <Typography component="dd" className="money" variant="h6">
-              {value}
-            </Typography>
+    <Card className="room-stats">
+      <dl aria-label="部屋の概要" className="room-stats-grid">
+        {values.map(({ key, label, value, icon }) => (
+          <div key={key} className="room-stat">
+            <span className="section-icon">{icon}</span>
+            <div className="stat-content">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="money panel-title">{value}</dd>
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </dl>
     </Card>
   );
 }
