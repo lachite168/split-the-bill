@@ -5,7 +5,11 @@ import { memberName } from '@/lib/members';
 
 export function Balances({ view }: { view: RoomView }) {
   return (
-    <Card component="section" className="panel" aria-labelledby="balances-title">
+    <Card
+      component="section"
+      className="panel"
+      aria-labelledby="balances-title"
+    >
       <Stack direction="row" className="panel-header">
         <Typography component="h2" variant="h6" id="balances-title">
           メンバーの残高
