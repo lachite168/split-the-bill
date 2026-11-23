@@ -10,7 +10,7 @@ services:
     ports:
       - '127.0.0.1:3000:3000'
     volumes:
-      - sqlite-data:/data
+      - traq-sqlite-data:/data
     healthcheck:
       test:
         ['CMD', 'curl', '--fail', '--silent', 'http://localhost:3000/health']
@@ -30,4 +30,4 @@ services:
         condition: service_healthy
     restart: unless-stopped
 volumes:
-  sqlite-data:
+  traq-sqlite-data:

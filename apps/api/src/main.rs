@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use tracing_subscriber::EnvFilter;
 use walican_api::{AppState, app, database::Database, traq::TraqDirectory};
 #[tokio::main]
@@ -21,9 +22,12 @@ async fn main() -> anyhow::Result<()> {
     );
     let listener = tokio::net::TcpListener::bind(&address).await?;
     tracing::info!(%address, "API ready");
-    axum::serve(listener, app(state, &origin)?)
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(
+        listener,
+        app(state, &origin)?.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
     Ok(())
 }
 async fn shutdown() {

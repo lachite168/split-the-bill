@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import {
@@ -9,9 +9,11 @@ import {
 import {
   Alert,
   Button,
+  Card,
   CircularProgress,
   Container,
   CssBaseline,
+  Stack,
   ThemeProvider,
   Typography,
 } from '@mui/material';
@@ -51,16 +53,23 @@ function Session() {
     const { pathname, search, hash } = window.location;
     const params = new URLSearchParams({ returnTo: pathname + search + hash });
     return (
-      <Container component="main" maxWidth="sm" sx={{ py: 8 }}>
-        <Typography component="h1" variant="h4" gutterBottom>
-          walican
-        </Typography>
-        <Button
-          variant="contained"
-          href={`http://127.0.0.1:5173/auth/traq/login?${params}`}
-        >
-          traQ でログイン
-        </Button>
+      <Container component="main" maxWidth="xs" sx={{ py: { xs: 4, sm: 8 } }}>
+        <Card sx={{ p: { xs: 2.5, sm: 4 } }}>
+          <Stack spacing={2.5}>
+            <Typography component="h1" variant="h3">
+              walican
+            </Typography>
+            <Typography color="text.secondary">
+              割り勘の部屋を開くには、traQアカウントでログインしてください。
+            </Typography>
+            <Button
+              variant="contained"
+              href={`http://127.0.0.1:5173/auth/traq/login?${params}`}
+            >
+              traQ でログイン
+            </Button>
+          </Stack>
+        </Card>
       </Container>
     );
   }
@@ -85,6 +94,12 @@ function Session() {
 function Root() {
   const mode = usePreferences((s) => s.mode);
   const theme = useMemo(() => makeTheme(mode), [mode]);
+
+  useEffect(() => {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme.palette.background.default);
+  }, [theme.palette.background.default]);
 
   return (
     <ThemeProvider theme={theme}>

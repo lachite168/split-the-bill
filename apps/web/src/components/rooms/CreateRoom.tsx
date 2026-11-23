@@ -4,6 +4,7 @@ import { api, errorMessage, type Session, type TraqUser } from '@/api';
 import {
   Alert,
   Autocomplete,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -13,6 +14,7 @@ import {
   IconButton,
   Stack,
   TextField,
+  Typography,
 } from '@mui/material';
 import { RefreshRounded } from '@mui/icons-material';
 import {
@@ -82,17 +84,73 @@ export function CreateRoom({ onClose, onEnter }: Props) {
               required
               onChange={(event) => setName(event.target.value)}
             />
-            <Stack spacing={0.25}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <TextField
+              label="パスワード"
+              type="password"
+              value={password}
+              required
+              autoComplete="new-password"
+              helperText={codeHelp}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <Box component="fieldset" className="form-section">
+              <Typography component="legend" variant="subtitle1">
+                メンバー
+              </Typography>
+              <Autocomplete
+                multiple
+                filterSelectedOptions
+                filterOptions={filterTraqUsers}
+                options={users.data ?? []}
+                value={members}
+                onChange={(_, values) => setMembers(values)}
+                getOptionDisabled={() => members.length >= 100}
+                getOptionLabel={traqLabel}
+                getOptionKey={(user) => user.id}
+                isOptionEqualToValue={(user, value) => user.id === value.id}
+                loading={users.isPending}
+                loadingText="読み込み中…"
+                noOptionsText="ユーザーが見つかりません"
+                renderOption={({ key, ...props }, user) => (
+                  <li key={key} {...props}>
+                    <TraqUserOption user={user} />
+                  </li>
+                )}
+                renderInput={(params) => (
+                  <TextField
+                    {...params}
+                    label="traQユーザー"
+                    error={users.isError}
+                    helperText={
+                      users.error
+                        ? errorMessage(users.error)
+                        : 'traQの表示名またはユーザー名で検索'
+                    }
+                  />
+                )}
+              />
+            </Box>
+            <details className="form-disclosure">
+              <Typography component="summary" variant="body2">
+                部屋IDを変更
+              </Typography>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: 'center', mt: 0.5 }}
+              >
                 <TextField
                   label="部屋ID"
                   value={id}
-                  required
                   fullWidth
                   onChange={(event) => setId(event.target.value)}
                   autoComplete="off"
                   slotProps={{
-                    htmlInput: { autoCapitalize: 'none', spellCheck: false },
+                    htmlInput: {
+                      autoCapitalize: 'none',
+                      spellCheck: false,
+                      'aria-describedby': 'create-room-id-hint',
+                    },
                   }}
                 />
                 <IconButton
@@ -103,56 +161,17 @@ export function CreateRoom({ onClose, onEnter }: Props) {
                   <RefreshRounded />
                 </IconButton>
               </Stack>
-              <FormHelperText>{codeHelp}。自由に変更できます。</FormHelperText>
-            </Stack>
-            <TextField
-              label="パスワード"
-              type="password"
-              value={password}
-              required
-              autoComplete="new-password"
-              helperText={codeHelp}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <Autocomplete
-              multiple
-              filterSelectedOptions
-              filterOptions={filterTraqUsers}
-              options={users.data ?? []}
-              value={members}
-              onChange={(_, values) => setMembers(values)}
-              getOptionDisabled={() => members.length >= 100}
-              getOptionLabel={traqLabel}
-              getOptionKey={(user) => user.id}
-              isOptionEqualToValue={(user, value) => user.id === value.id}
-              loading={users.isPending}
-              loadingText="読み込み中…"
-              noOptionsText="ユーザーが見つかりません"
-              renderOption={({ key, ...props }, user) => (
-                <li key={key} {...props}>
-                  <TraqUserOption user={user} />
-                </li>
-              )}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="メンバー"
-                  error={users.isError}
-                  helperText={
-                    users.error
-                      ? errorMessage(users.error)
-                      : 'traQの表示名またはユーザー名で検索'
-                  }
-                />
-              )}
-            />
+              <FormHelperText id="create-room-id-hint">
+                {codeHelp}
+              </FormHelperText>
+            </details>
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button type="button" onClick={onClose} disabled={create.isPending}>
             キャンセル
           </Button>
-          <Button type="submit" variant="contained" disabled={create.isPending}>
+          <Button type="submit" variant="contained" loading={create.isPending}>
             {create.isPending ? '作成中…' : '部屋を作成'}
           </Button>
         </DialogActions>

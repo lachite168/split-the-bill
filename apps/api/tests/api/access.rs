@@ -1,5 +1,5 @@
 use super::support::{add, add_record, create, member, server, settlement, traq_id, view};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
 use axum_test::TestServer;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -50,6 +50,34 @@ async fn health_and_openapi_expose_room_operations() {
 }
 
 #[tokio::test]
+async fn join_attempts_share_the_limit_across_room_id_casing() {
+    let (server, _) = server().await;
+    let invalid = json!({ "password": "x" });
+    for _ in 0..30 {
+        server
+            .post("/rooms/trip-2026/join")
+            .json(&invalid)
+            .await
+            .assert_status_bad_request();
+    }
+    let response = server.post("/rooms/TRIP-2026/join").json(&invalid).await;
+    response.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(response.json::<Value>()["code"], "too_many_requests");
+    let retry_after: u64 = response
+        .header(header::RETRY_AFTER)
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=60).contains(&retry_after));
+    server
+        .post("/rooms/other-room/join")
+        .json(&invalid)
+        .await
+        .assert_status_bad_request();
+}
+
+#[tokio::test]
 async fn traq_login_is_required_even_with_a_room_token() {
     let (mut server, _) = server().await;
     server
@@ -67,6 +95,12 @@ async fn traq_login_is_required_even_with_a_room_token() {
         .add_header("x-forwarded-user", "")
         .await
         .assert_status_unauthorized();
+    server
+        .get("/auth/session")
+        .add_header("x-forwarded-user", "unknown-user")
+        .await
+        .assert_status_unauthorized()
+        .assert_json_contains(&json!({ "code": "traq_login_required" }));
     server.post("/rooms").await.assert_status_unauthorized();
     server
         .post("/rooms/traq-room/join")

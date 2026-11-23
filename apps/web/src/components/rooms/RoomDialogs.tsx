@@ -10,19 +10,22 @@ import { SettingsEditor } from './SettingsEditor';
 import ShareDialog from './ShareDialog';
 
 export type DialogState =
-  | { type: 'share' | 'settings' | 'archive' }
+  | { type: 'share' | 'settings' }
+  | { type: 'archive'; archived: boolean; confirmUnsettled: boolean }
   | { type: 'member'; member?: Member }
   | { type: 'delete-member'; member: Member }
   | { type: 'record'; target: EditorTarget }
   | { type: 'record-detail' | 'delete-record'; record: MoneyRecord };
 
 export default function RoomDialogs({
+  operationScope,
   view,
   access,
   dialog,
   setDialog,
   saved,
 }: {
+  operationScope: string;
   view: RoomView;
   access: ReturnType<typeof roomApi>;
   dialog: DialogState | null;
@@ -35,11 +38,6 @@ export default function RoomDialogs({
     dialog?.type === 'record-detail'
       ? view.records.find((record) => record.id === dialog.record.id)
       : undefined;
-  const archiveDescription = archived
-    ? 'アーカイブを解除すると、部屋の記録やメンバーを再び編集できます。'
-    : view.ledger.status === 'pending'
-      ? '未精算の残高があります。アーカイブすると、解除するまで部屋は閲覧専用になります。'
-      : 'アーカイブすると、解除するまで部屋は閲覧専用になります。';
   return (
     <>
       {dialog?.type === 'share' && (
@@ -57,21 +55,27 @@ export default function RoomDialogs({
       {dialog?.type === 'archive' && (
         <ActionDialog
           title={
-            archived
-              ? 'アーカイブを解除しますか？'
-              : '部屋をアーカイブしますか？'
+            dialog.archived
+              ? '部屋をアーカイブしますか？'
+              : 'アーカイブを解除しますか？'
           }
-          description={archiveDescription}
-          label={archived ? '解除する' : 'アーカイブする'}
+          description={
+            !dialog.archived
+              ? 'アーカイブを解除すると、部屋の記録やメンバーを再び編集できます。'
+              : dialog.confirmUnsettled
+                ? '未精算の残高があります。アーカイブすると、解除するまで部屋は閲覧専用になります。'
+                : 'アーカイブすると、解除するまで部屋は閲覧専用になります。'
+          }
+          label={dialog.archived ? 'アーカイブする' : '解除する'}
           action={() =>
-            access.archive(!archived, view.ledger.status === 'pending')
+            access.archive(dialog.archived, dialog.confirmUnsettled)
           }
           onClose={close}
           onDone={() =>
             saved(
-              archived
-                ? 'アーカイブを解除しました'
-                : '部屋をアーカイブしました',
+              dialog.archived
+                ? '部屋をアーカイブしました'
+                : 'アーカイブを解除しました',
             )
           }
         />
@@ -105,6 +109,7 @@ export default function RoomDialogs({
       )}
       {dialog?.type === 'record' && (
         <RecordEditor
+          operationScope={operationScope}
           target={dialog.target}
           members={view.members}
           records={view.records}

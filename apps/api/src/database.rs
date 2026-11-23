@@ -24,7 +24,7 @@ impl Database {
             Ok(mode) if mode == "neoshowcase" => neoshowcase_url()?,
             Ok(other) => bail!("Unknown WALICAN_DATABASE value: {other}"),
             Err(std::env::VarError::NotPresent) => {
-                std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://app.db".into())
+                std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://app-traq.db".into())
             }
             Err(error) => return Err(error).context("Invalid WALICAN_DATABASE"),
         };

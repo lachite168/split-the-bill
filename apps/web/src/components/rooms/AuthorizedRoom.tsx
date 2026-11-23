@@ -9,15 +9,19 @@ import {
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { ApiError, errorMessage, roomApi, roomHistoryKey } from '@/api';
+import { recordLabels, yen } from '@/lib/format';
+import { pendingRecords, watchPendingRecords } from '@/lib/recordOperations';
 import BackLink from './RoomBackLink';
 import RoomDashboard from './RoomDashboard';
 import RoomDialogs, { type DialogState } from './RoomDialogs';
 
 export default function AuthorizedRoom({
   id,
+  userId,
   onExpired,
 }: {
   id: string;
+  userId: string;
   onExpired: () => void;
 }) {
   const access = roomApi(id);
@@ -25,6 +29,24 @@ export default function AuthorizedRoom({
   const queryKey = ['room', id];
   const { enqueueSnackbar } = useSnackbar();
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const operationScope = `${userId}:${id}`;
+  const [pending, setPending] = useState(() => pendingRecords(operationScope));
+  useEffect(
+    () =>
+      watchPendingRecords(operationScope, () =>
+        setPending(pendingRecords(operationScope)),
+      ),
+    [operationScope],
+  );
+
+  function openDialog(next: DialogState) {
+    const operation = pending[0];
+    setDialog(
+      operation && next.type === 'record' && next.target.type === 'new'
+        ? { type: 'record', target: { type: 'retry', operation } }
+        : next,
+    );
+  }
 
   const room = useQuery({
     queryKey,
@@ -80,12 +102,36 @@ export default function AuthorizedRoom({
   }
   return (
     <>
+      {pending.map((operation) => (
+        <Alert
+          key={operation.key}
+          severity="warning"
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              onClick={() =>
+                openDialog({
+                  type: 'record',
+                  target: { type: 'retry', operation },
+                })
+              }
+            >
+              保存結果を確認
+            </Button>
+          }
+        >
+          {recordLabels[operation.input.kind]}（{yen(operation.input.amount)}
+          ）の保存結果が未確認です。
+        </Alert>
+      ))}
       <RoomDashboard
         view={view}
-        setDialog={setDialog}
+        setDialog={openDialog}
         refreshError={room.error}
       />
       <RoomDialogs
+        operationScope={operationScope}
         view={view}
         access={access}
         dialog={dialog}

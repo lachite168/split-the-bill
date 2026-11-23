@@ -8,7 +8,7 @@ import BackLink from '@/components/rooms/RoomBackLink';
 import { JoinRoom } from '@/components/rooms/JoinRoom';
 import { roomCode } from '@/lib/format';
 
-export default function Room() {
+export default function Room({ userId }: { userId: string }) {
   const { id = '' } = useParams();
   const normalized = id.toLowerCase();
   const navigate = useNavigate();
@@ -47,6 +47,7 @@ export default function Room() {
       <AuthorizedRoom
         key={normalized}
         id={normalized}
+        userId={userId}
         onExpired={opening.refetch}
       />
     );

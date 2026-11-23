@@ -1,18 +1,5 @@
 .room-heading {
-  display: flex;
-  gap: 16px;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding-top: 8px;
-}
-
-.room-heading > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.room-heading .MuiButton-root {
-  flex: none;
+  padding-top: 6px;
 }
 
 .room-id {
@@ -20,49 +7,64 @@
   font-family: ui-monospace, monospace;
 }
 
-.room-stats,
-.room-columns {
+.room-columns,
+.room-sidebar {
   display: grid;
+  gap: 18px;
 }
 
 .room-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  padding: 0;
+  padding: 4px 20px;
 }
 
 .room-stat {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 18px clamp(12px, 2vw, 24px);
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
 }
 
 .room-stat + .room-stat {
-  border-inline-start: 1px solid var(--walican-line);
+  border-top: 1px solid var(--walican-line);
 }
 
-.stat-content {
+.room-stat dd {
   min-width: 0;
+  margin: 0;
   overflow-wrap: anywhere;
+  text-align: end;
 }
 
-.stat-content .money {
-  margin: 4px 0 0;
-  font-size: clamp(1rem, 2.4vw, 1.42rem);
+.MuiChip-root.status-complete {
+  color: var(--walican-success-fg);
+  background: var(--walican-success-soft);
 }
 
-.room-tabs {
-  border: 1px solid var(--walican-outline);
-  border-radius: 12px;
-  background: var(--walican-surface);
+.MuiChip-root.status-pending {
+  color: var(--walican-warning-fg);
+  background: var(--walican-warning-soft);
+}
+
+.MuiTabs-root.room-tabs {
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--walican-neutral);
+}
+
+.room-tabs .MuiTabs-list {
+  gap: 4px;
 }
 
 .room-tabs .MuiTab-root {
   min-width: 0;
-  min-height: 52px;
-  padding-inline: 8px;
-  font-size: 0.9375rem;
+  min-height: 44px;
+  border-radius: 10px;
+  padding-inline: 20px;
+  font-size: 0.875rem;
 }
 
 .room-tabs .MuiTab-root:hover {
@@ -70,7 +72,9 @@
 }
 
 .room-tabs .MuiTab-root.Mui-selected {
-  background: var(--walican-tint);
+  color: var(--walican-fg);
+  background: var(--walican-segment);
+  box-shadow: 0 1px 2px #00000012;
 }
 
 .room-tabs .MuiTab-root:focus-visible,
@@ -79,13 +83,12 @@
 }
 
 .room-tabs .MuiTabs-indicator {
-  height: 3px;
+  display: none;
 }
 
 .room-columns {
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   align-items: start;
-  gap: 16px;
 }
 
 .empty-state {
@@ -105,7 +108,8 @@
 }
 
 .panel-empty {
-  padding-block: 36px;
+  min-height: 230px;
+  justify-content: center;
 }
 
 .panel-header,
@@ -118,8 +122,9 @@
 }
 
 .panel-header {
+  display: flex;
   min-height: 66px;
-  padding: 12px 18px;
+  padding: 12px 20px;
   border-bottom: 1px solid var(--walican-line);
   flex-wrap: wrap;
 }
@@ -142,14 +147,28 @@
   margin: 16px;
 }
 
+.archive-history > summary {
+  margin-inline: 20px;
+}
+
 .list-row,
 .transfer-row {
   min-height: 60px;
-  padding: 11px 18px;
+  padding: 11px 20px;
 }
 
 .transfer-row {
   flex-wrap: wrap;
+}
+
+.record-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-list > li + li {
+  border-top: 1px solid var(--walican-line);
 }
 
 .panel-list .record-row {
@@ -157,7 +176,7 @@
   min-height: 68px;
   justify-content: flex-start;
   gap: 12px;
-  padding: 12px 18px;
+  padding: 12px 20px;
   text-align: left;
 }
 
@@ -168,7 +187,7 @@
 
 .panel-list .record-row:focus-visible,
 .panel-list .record-row.Mui-focusVisible {
-  outline: 2px solid var(--walican-fg);
+  outline: 2px solid var(--walican-focus);
   outline-offset: -2px;
 }
 
@@ -178,13 +197,13 @@
 }
 
 .record-icon.refund {
-  background: var(--walican-amber-bg);
-  color: var(--walican-amber-fg);
+  background: var(--walican-warning-soft);
+  color: var(--walican-warning-fg);
 }
 
 .record-icon.settlement {
-  background: var(--walican-teal-bg);
-  color: var(--walican-teal-fg);
+  background: var(--walican-success-soft);
+  color: var(--walican-success-fg);
 }
 
 .record-label {
@@ -209,7 +228,7 @@
   width: 32px;
   height: 32px;
   flex: none;
-  background: var(--walican-tint);
+  background: var(--walican-neutral);
   color: var(--walican-fg);
   font-size: 0.875rem;
 }
@@ -265,24 +284,18 @@
   .room-columns {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .room-stat {
-    gap: 8px;
-  }
 }
 
 @media (max-width: 560px) {
-  .room-heading {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 12px;
+  .MuiTabs-root.room-tabs {
+    width: 100%;
   }
 
-  .room-stat {
-    padding: 12px 10px;
+  .room-tabs .MuiTab-root {
+    flex: 1;
+    padding-inline: 8px;
   }
 
-  .room-stat .section-icon,
   .record-row .row-chevron {
     display: none;
   }
@@ -292,7 +305,11 @@
   }
 
   .record-actions > .MuiButton-root {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
+  }
+
+  .panel :is(.panel-header, .list-row, .transfer-row, .record-row) {
+    padding-inline: 14px;
   }
 
   .archive-notice {

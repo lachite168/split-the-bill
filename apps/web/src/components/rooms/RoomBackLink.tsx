@@ -1,17 +1,17 @@
 import { Link as RouterLink } from 'react-router-dom';
 import { Button } from '@mui/material';
-import { ArrowBackRounded } from '@mui/icons-material';
+import { ArrowBackIosNewRounded } from '@mui/icons-material';
 
 export default function BackLink() {
   return (
     <Button
       component={RouterLink}
       to="/"
-      startIcon={<ArrowBackRounded />}
+      startIcon={<ArrowBackIosNewRounded fontSize="small" />}
       color="inherit"
-      sx={{ alignSelf: 'flex-start', color: 'text.secondary' }}
+      sx={{ alignSelf: 'flex-start', color: 'text.secondary', px: 0.75 }}
     >
-      ホーム
+      部屋一覧
     </Button>
   );
 }

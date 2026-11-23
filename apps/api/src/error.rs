@@ -1,6 +1,6 @@
 use axum::{
     Json,
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
@@ -11,6 +11,8 @@ pub enum ApiError {
     Validation(String),
     #[error("部屋IDまたはパスワードを確認してください。入室状態が切れた場合は入り直してください")]
     Unauthorized,
+    #[error("アクセスが集中しています。時間をおいてもう一度お試しください")]
+    TooManyRequests { retry_after: u64 },
     #[error("traQアカウントでログインしてください")]
     TraqLoginRequired,
     #[error("traQ連携が未設定です。APIにTRAQ_BOT_TOKENを設定してください")]
@@ -40,6 +42,7 @@ impl IntoResponse for ApiError {
         let (status, code) = match &self {
             Self::Validation(_) => (StatusCode::BAD_REQUEST, "validation_error"),
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
+            Self::TooManyRequests { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many_requests"),
             Self::TraqLoginRequired => (StatusCode::UNAUTHORIZED, "traq_login_required"),
             Self::TraqNotConfigured => (StatusCode::SERVICE_UNAVAILABLE, "traq_not_configured"),
             Self::TraqUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "traq_unavailable"),
@@ -57,13 +60,19 @@ impl IntoResponse for ApiError {
         } else {
             self.to_string()
         };
-        (
+        let mut response = (
             status,
             Json(ErrorBody {
                 code: code.into(),
                 message,
             }),
         )
-            .into_response()
+            .into_response();
+        if let Self::TooManyRequests { retry_after } = self {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, header::HeaderValue::from(retry_after));
+        }
+        response
     }
 }

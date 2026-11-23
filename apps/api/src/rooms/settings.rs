@@ -3,7 +3,7 @@ use crate::{
     error::{ApiError, ErrorBody},
 };
 use axum::{
-    Json,
+    Extension, Json,
     extract::{State, rejection::JsonRejection},
 };
 use serde::Deserialize;
@@ -14,7 +14,7 @@ use super::{
     storage::{ArchiveEvent, RoomSummary, edit_room},
 };
 use crate::{
-    auth::{self, RoomAccess},
+    auth::{self, PasswordLimits, RoomAccess},
     ledger::{self, SettlementStatus},
 };
 use chrono::Utc;
@@ -38,16 +38,18 @@ pub struct ArchiveInput {
 
 #[utoipa::path(put, path = "/rooms/{room_id}/settings", tag = "rooms", request_body = RoomSettings,
     params(("room_id" = String, Path)), security(("bearer" = [])),
-    responses((status = 200, body = RoomSummary), (status = 409, body = ErrorBody)))]
-pub async fn settings(
+    responses((status = 200, body = RoomSummary), (status = 409, body = ErrorBody),
+        (status = 429, body = ErrorBody, headers(("Retry-After" = u64)))))]
+pub(crate) async fn settings(
     State(state): State<AppState>,
+    Extension(limits): Extension<PasswordLimits>,
     access: RoomAccess,
     body: Result<Json<RoomSettings>, JsonRejection>,
 ) -> Result<Json<RoomSummary>, ApiError> {
     let input = decode_json(body)?;
     ledger::validate_text(&input.name, "部屋名", 32, true, false)?;
     let hash = match input.password {
-        Some(password) => Some(auth::hash_password(password).await?),
+        Some(password) => Some(auth::hash_password(&limits, password).await?),
         None => None,
     };
     let (mut tx, mut room) = edit_room(&state, &access.id).await?;

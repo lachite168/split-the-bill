@@ -83,7 +83,7 @@ export default function App({ user }: { user: TraqUser }) {
       >
         <Routes>
           <Route path="/" element={<Home userId={user.id} />} />
-          <Route path="/rooms/:id" element={<Room />} />
+          <Route path="/rooms/:id" element={<Room userId={user.id} />} />
           <Route
             path="*"
             element={

@@ -1,13 +1,13 @@
 # NeoShowcase へのデプロイ
 
-同じリポジトリから Frontend と Backend を別々にデプロイします。公開ドメインは `stb.trap.show` とし、NeoShowcase のパス設定で振り分けます。
+同じリポジトリから Frontend と Backend を別々にデプロイします。公開ドメインは `stb.trap.show` とし、NeoShowcase のパス設定で振り分けます。Backend には部内版専用の MariaDB を割り当てます。
 
 ## General と Build
 
 | 項目                 | Frontend                        | Backend                            |
 | -------------------- | ------------------------------- | ---------------------------------- |
 | Application Name     | `split-the-bill-web` を新規作成 | 設定済みの `split-the-bill` を使用 |
-| Branch               | デプロイ設定を含むブランチ      | Frontend と同じブランチ            |
+| Branch               | `traq`                          | `traq`                             |
 | Deploy Type          | Static                          | Runtime                            |
 | Build Type           | Dockerfile                      | Dockerfile                         |
 | Context              | `.`                             | `.`                                |
@@ -16,8 +16,6 @@
 | SPA                  | 有効                            | —                                  |
 | Use Database         | No                              | Yes、MariaDB                       |
 | Entrypoint / Command | —                               | 空欄                               |
-
-traQ連携版をデプロイするときは、Frontend と Backend の両方で traQ 連携のブランチを選択します。
 
 ## URLs
 
@@ -35,7 +33,7 @@ traQ連携版をデプロイするときは、Frontend と Backend の両方で 
 
 ## traQログインを必須にする版
 
-この版では、Frontend と Backend の両方で認証対応のブランチをデプロイします。
+一般版のデプロイは `main` ブランチの手順を参照します。
 URL設定の「部員認証」は Frontend の `/`、Backend の `/api` と `/swagger-ui` をすべて **HARD** に設定します。
 
 - 未認証で開くと NeoShowcase が traQ 認証に案内します。ログイン後は、開いていたページに戻ります。
