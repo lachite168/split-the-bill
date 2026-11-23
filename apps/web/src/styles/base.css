@@ -9,7 +9,7 @@ button {
 }
 
 :where(a, button, [role='button']):focus-visible {
-  outline: 2px solid var(--walican-fg);
+  outline: 2px solid var(--walican-focus);
   outline-offset: 3px;
 }
 
@@ -41,7 +41,7 @@ button {
 }
 
 .header-inner {
-  min-height: 64px;
+  min-height: 60px;
   align-items: center;
   justify-content: space-between;
 }
@@ -51,8 +51,8 @@ button {
   gap: 10px;
   align-items: center;
   border-radius: 8px;
-  font-size: 1.4rem;
-  font-weight: 800;
+  font-size: 1.25rem;
+  font-weight: 750;
   letter-spacing: -0.035em;
 }
 
@@ -60,18 +60,18 @@ button {
 .section-icon {
   display: inline-grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   flex: none;
-  border-radius: 10px;
-  color: var(--walican-fg);
+  border-radius: 12px;
+  color: var(--walican-focus);
   background: var(--walican-tint);
 }
 
 .brand-icon {
-  width: 36px;
-  height: 36px;
-  color: #fff;
+  width: 34px;
+  height: 34px;
+  color: #fcfcfc;
   background: var(--walican-accent);
 }
 
@@ -82,7 +82,7 @@ button {
 
 .app-main {
   flex: 1;
-  padding-block: clamp(24px, 4vw, 44px) 56px;
+  padding-block: clamp(24px, 5vw, 56px) 56px;
 }
 
 .app-main:focus {
@@ -95,4 +95,51 @@ button {
   gap: 12px;
   border-top: 1px solid var(--walican-line);
   padding-block: 16px;
+}
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.page-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-heading .MuiButton-root {
+  flex: none;
+}
+
+.app-shell .app-main,
+.app-shell .app-footer,
+.app-header .MuiContainer-root {
+  max-width: 1152px;
+}
+
+.form-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.form-section > legend {
+  margin-bottom: 8px;
+}
+
+.form-disclosure > summary {
+  width: fit-content;
+  padding-block: 10px;
+  border-radius: 4px;
+  color: var(--walican-fg);
+  cursor: pointer;
+}
+
+.form-disclosure > summary:focus-visible {
+  outline: 2px solid var(--walican-focus);
+  outline-offset: 3px;
 }

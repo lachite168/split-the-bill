@@ -11,19 +11,24 @@ import {
   Stack,
 } from '@mui/material';
 import {
-  ApiError,
   errorMessage,
   type Member,
   type MoneyRecord,
   type RecordInput,
 } from '@/api';
 import { operationId, recordLabels } from '@/lib/format';
+import {
+  isRecordRejection,
+  submitRecord,
+  UnconfirmedRecordError,
+} from '@/lib/recordOperations';
 import RecordFields from './RecordFields';
 import { useRecordDraft, type EditorTarget } from './useRecordDraft';
 
 type Result = { warnings: string[] };
 
 type Props = {
+  roomId: string;
   target: EditorTarget;
   members: Member[];
   records: MoneyRecord[];
@@ -35,6 +40,7 @@ type Props = {
 };
 
 export default function RecordEditor({
+  roomId,
   target,
   members,
   records,
@@ -46,38 +52,32 @@ export default function RecordEditor({
 }: Props) {
   const draft = useRecordDraft(target, members, records);
   const { kind, readInput } = draft;
-  const attempt = useRef<{
-    key: string;
-    input: RecordInput;
-    uncertain: boolean;
-  } | null>(null);
-  const [uncertain, setUncertain] = useState(false);
-  async function save(input: RecordInput) {
-    if (target.type === 'edit') return updateRecord(target.record.id, input);
-    const stored = attempt.current;
-    const operation =
-      stored && JSON.stringify(stored.input) === JSON.stringify(input)
-        ? stored
-        : { key: operationId(), input, uncertain: false };
-    attempt.current = operation;
+  const [pending, setPending] = useState(
+    target.type === 'retry' ? target.operation : null,
+  );
+  const submitting = useRef(false);
+  async function save() {
+    if (target.type === 'edit')
+      return updateRecord(target.record.id, readInput());
+    const operation = pending ?? { key: operationId(), input: readInput() };
     try {
-      const result = await addRecord(input, operation.key);
-      attempt.current = null;
-      setUncertain(false);
-      return result;
+      return await submitRecord(roomId, operation, addRecord);
     } catch (error) {
-      operation.uncertain = !(error instanceof ApiError) || error.status >= 500;
-      setUncertain(operation.uncertain);
+      if (error instanceof UnconfirmedRecordError) setPending(operation);
+      else if (isRecordRejection(error)) setPending(null);
       throw error;
     }
   }
 
   const mutation = useMutation({
-    mutationFn: () =>
-      save(attempt.current?.uncertain ? attempt.current.input : readInput()),
+    mutationFn: save,
     onSuccess: (result) => onSaved(result.warnings),
+    onSettled: () => {
+      submitting.current = false;
+    },
   });
   const busy = mutation.isPending;
+  const uncertain = pending !== null;
   const disabled = busy || uncertain;
   return (
     <Dialog
@@ -96,7 +96,9 @@ export default function RecordEditor({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && (!archived || uncertain)) mutation.mutate();
+          if (submitting.current || (archived && !uncertain)) return;
+          submitting.current = true;
+          mutation.mutate();
         }}
       >
         <DialogContent>

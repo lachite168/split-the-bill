@@ -107,7 +107,7 @@ export default function RoomSettings({
       <Card className="panel">
         <Stack direction="row" className="panel-header">
           <Typography component="h2" variant="h6">
-            アーカイブ履歴
+            アーカイブ
           </Typography>
           <Button
             startIcon={archived ? <UnarchiveOutlined /> : <ArchiveOutlined />}
@@ -117,29 +117,34 @@ export default function RoomSettings({
           </Button>
         </Stack>
         {view.archive_history.length ? (
-          <Stack divider={<Divider />} className="panel-list">
-            {view.archive_history.map((event, index) => (
-              <Stack
-                key={`${event.at}-${index}`}
-                direction="row"
-                className="list-row"
-              >
-                <Typography sx={{ flex: 1 }}>
-                  {event.archived ? 'アーカイブ' : 'アーカイブ解除'}
-                </Typography>
-                <Typography color="text.secondary" variant="body2">
-                  {dateTime(event.at)}
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
+          <details className="form-disclosure archive-history">
+            <Typography component="summary" variant="body2">
+              アーカイブ履歴を見る
+            </Typography>
+            <Stack divider={<Divider />} className="panel-list">
+              {view.archive_history.map((event, index) => (
+                <Stack
+                  key={`${event.at}-${index}`}
+                  direction="row"
+                  className="list-row"
+                >
+                  <Typography sx={{ flex: 1 }}>
+                    {event.archived ? 'アーカイブ' : 'アーカイブ解除'}
+                  </Typography>
+                  <Typography color="text.secondary" variant="body2">
+                    {dateTime(event.at)}
+                  </Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </details>
         ) : (
           <Typography
             variant="body2"
             color="text.secondary"
             className="panel-note"
           >
-            アーカイブ履歴はまだありません。
+            アーカイブした部屋は閲覧専用になり、部屋一覧の通常表示から外れます。
           </Typography>
         )}
       </Card>

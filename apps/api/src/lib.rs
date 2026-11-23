@@ -4,7 +4,7 @@ pub mod error;
 mod ledger;
 mod rooms;
 use axum::{
-    Json, Router,
+    Extension, Json, Router,
     http::{HeaderValue, Method},
     routing::get,
 };
@@ -75,8 +75,10 @@ pub fn app(state: AppState, origin: &str) -> anyhow::Result<Router> {
                     axum::http::header::CONTENT_TYPE,
                     axum::http::header::AUTHORIZATION,
                     rooms::IDEMPOTENCY_KEY,
-                ]),
+                ])
+                .expose_headers([axum::http::header::RETRY_AFTER]),
         )
         .layer(TraceLayer::new_for_http())
+        .layer(Extension(auth::PasswordLimits::default()))
         .with_state(state))
 }

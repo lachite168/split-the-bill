@@ -1,3 +1,7 @@
+mod limits;
+
+pub(crate) use limits::PasswordLimits;
+
 use crate::{AppState, error::ApiError};
 use argon2::{
     Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
@@ -45,34 +49,41 @@ fn validate_code(value: &str, label: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub async fn hash_password(password: String) -> Result<String, ApiError> {
+pub(crate) async fn hash_password(
+    limits: &PasswordLimits,
+    password: String,
+) -> Result<String, ApiError> {
     validate_code(&password, "パスワード")?;
-    Ok(tokio::task::spawn_blocking(move || {
-        Argon2::default()
-            .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
-            .map(|hash| hash.to_string())
-            .map_err(|error| anyhow::anyhow!("{error}"))
-    })
-    .await
-    .map_err(anyhow::Error::from)??)
+    Ok(limits
+        .hash(move || {
+            Argon2::default()
+                .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng))
+                .map(|hash| hash.to_string())
+                .map_err(|error| anyhow::anyhow!("{error}"))
+        })
+        .await??)
 }
 
-pub async fn verify_password(password: String, hash: Option<String>) -> Result<(), ApiError> {
+pub(crate) async fn verify_password(
+    limits: &PasswordLimits,
+    password: String,
+    hash: Option<String>,
+) -> Result<(), ApiError> {
     validate_code(&password, "パスワード")?;
-    let verified = tokio::task::spawn_blocking(move || {
-        let Some(hash) = hash else {
-            let _ = Argon2::default()
-                .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng));
-            return false;
-        };
-        PasswordHash::new(&hash).is_ok_and(|hash| {
-            Argon2::default()
-                .verify_password(password.as_bytes(), &hash)
-                .is_ok()
+    let verified = limits
+        .hash(move || {
+            let Some(hash) = hash else {
+                let _ = Argon2::default()
+                    .hash_password(password.as_bytes(), &SaltString::generate(&mut OsRng));
+                return false;
+            };
+            PasswordHash::new(&hash).is_ok_and(|hash| {
+                Argon2::default()
+                    .verify_password(password.as_bytes(), &hash)
+                    .is_ok()
+            })
         })
-    })
-    .await
-    .map_err(anyhow::Error::from)?;
+        .await?;
     if verified {
         Ok(())
     } else {

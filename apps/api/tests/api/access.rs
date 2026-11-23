@@ -1,4 +1,5 @@
 use super::support::{add, add_record, create, member, server, settlement, view};
+use axum::http::{StatusCode, header};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -23,6 +24,34 @@ async fn health_and_openapi_expose_room_operations() {
     config.assert_status_ok();
     assert!(config.text().contains("/api/openapi.json"));
     server.get("/api/health").await.assert_status_not_found();
+}
+
+#[tokio::test]
+async fn join_attempts_share_the_limit_across_room_id_casing() {
+    let (server, _) = server().await;
+    let invalid = json!({ "password": "x" });
+    for _ in 0..30 {
+        server
+            .post("/rooms/trip-2026/join")
+            .json(&invalid)
+            .await
+            .assert_status_bad_request();
+    }
+    let response = server.post("/rooms/TRIP-2026/join").json(&invalid).await;
+    response.assert_status(StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(response.json::<Value>()["code"], "too_many_requests");
+    let retry_after: u64 = response
+        .header(header::RETRY_AFTER)
+        .to_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((1..=60).contains(&retry_after));
+    server
+        .post("/rooms/other-room/join")
+        .json(&invalid)
+        .await
+        .assert_status_bad_request();
 }
 
 #[tokio::test]

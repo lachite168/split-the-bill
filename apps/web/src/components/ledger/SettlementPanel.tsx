@@ -18,22 +18,30 @@ export function SettlementPanel({
   const { ledger } = view;
   const archived = Boolean(view.room.archived_at);
   return (
-    <Card className="panel">
+    <Card
+      component="section"
+      className="panel"
+      aria-labelledby="settlement-title"
+    >
       <Stack direction="row" className="panel-header">
-        <Typography component="h2" variant="h6">
+        <Typography component="h2" variant="h6" id="settlement-title">
           精算案
         </Typography>
         {!archived && (
-          <Button startIcon={<PaymentsOutlined />} onClick={() => onAdd()}>
+          <Button
+            variant="outlined"
+            startIcon={<PaymentsOutlined />}
+            onClick={() => onAdd()}
+          >
             精算を記録
           </Button>
         )}
       </Stack>
       {ledger.status === 'pending' ? (
         <Stack divider={<Divider />} className="panel-list">
-          {ledger.transfers.map((transfer) => (
+          {ledger.transfers.map((transfer, index) => (
             <Stack
-              key={`${transfer.from_id}-${transfer.to_id}-${transfer.amount}`}
+              key={`${transfer.from_id}-${transfer.to_id}-${index}`}
               className="transfer-row"
               direction="row"
             >
@@ -43,6 +51,7 @@ export function SettlementPanel({
                 sx={{ alignItems: 'center', flex: 1, minWidth: 0 }}
               >
                 <Typography
+                  component="span"
                   variant="subtitle2"
                   sx={{ overflowWrap: 'anywhere' }}
                 >
@@ -50,6 +59,7 @@ export function SettlementPanel({
                 </Typography>
                 <ArrowForwardRounded fontSize="small" color="action" />
                 <Typography
+                  component="span"
                   variant="subtitle2"
                   sx={{ overflowWrap: 'anywhere' }}
                 >
@@ -57,6 +67,7 @@ export function SettlementPanel({
                 </Typography>
               </Stack>
               <Typography
+                component="span"
                 className="money"
                 variant="subtitle2"
                 sx={{ overflowWrap: 'anywhere' }}
@@ -67,6 +78,7 @@ export function SettlementPanel({
                 <Button
                   size="small"
                   variant="outlined"
+                  aria-label={`${memberName(view.members, transfer.from_id)}から${memberName(view.members, transfer.to_id)}への精算を記録`}
                   onClick={() => onAdd(transfer)}
                 >
                   記録
@@ -85,7 +97,7 @@ export function SettlementPanel({
         </Alert>
       ) : (
         <Typography color="text.secondary" className="panel-note">
-          まだ記録がありません
+          支出や返金を記録すると、誰が誰にいくら支払うかが表示されます。
         </Typography>
       )}
     </Card>

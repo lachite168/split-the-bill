@@ -1,21 +1,14 @@
-import { useState } from 'react';
 import {
   Box,
   Button,
   ButtonBase,
   Card,
-  Divider,
-  ListItemIcon,
-  Menu,
-  MenuItem,
   Stack,
   Typography,
 } from '@mui/material';
 import {
   AddRounded,
   ChevronRightRounded,
-  ExpandMoreRounded,
-  PaymentsOutlined,
   ReceiptLongOutlined,
   ReplayRounded,
   SwapHorizRounded,
@@ -43,21 +36,15 @@ export function RecordsPanel({
 }: {
   view: RoomView;
   onOpen: (record: MoneyRecord) => void;
-  onAdd: (kind: MoneyRecord['input']['kind']) => void;
+  onAdd: (kind: 'expense' | 'refund') => void;
 }) {
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const archived = Boolean(view.room.archived_at);
 
-  function addOtherRecord(kind: 'refund' | 'settlement') {
-    setMenuAnchor(null);
-    onAdd(kind);
-  }
-
   return (
-    <Card className="panel">
+    <Card component="section" className="panel" aria-labelledby="records-title">
       <Stack direction="row" className="panel-header">
         <Stack direction="row" spacing={1.25} sx={{ alignItems: 'baseline' }}>
-          <Typography component="h2" variant="h6">
+          <Typography id="records-title" component="h2" variant="h6">
             記録一覧
           </Typography>
           <Typography color="text.secondary" variant="body2">
@@ -73,46 +60,14 @@ export function RecordsPanel({
             >
               支出を追加
             </Button>
-            <Button
-              variant="outlined"
-              endIcon={<ExpandMoreRounded />}
-              id="other-records-button"
-              aria-haspopup="menu"
-              aria-controls={menuAnchor ? 'other-records-menu' : undefined}
-              aria-expanded={Boolean(menuAnchor)}
-              onClick={(event) => setMenuAnchor(event.currentTarget)}
-            >
-              その他の記録
+            <Button variant="outlined" onClick={() => onAdd('refund')}>
+              返金を追加
             </Button>
-            <Menu
-              anchorEl={menuAnchor}
-              open={Boolean(menuAnchor)}
-              onClose={() => setMenuAnchor(null)}
-              slotProps={{
-                list: {
-                  id: 'other-records-menu',
-                  'aria-labelledby': 'other-records-button',
-                },
-              }}
-            >
-              <MenuItem onClick={() => addOtherRecord('refund')}>
-                <ListItemIcon>
-                  <ReplayRounded fontSize="small" />
-                </ListItemIcon>
-                返金を追加
-              </MenuItem>
-              <MenuItem onClick={() => addOtherRecord('settlement')}>
-                <ListItemIcon>
-                  <PaymentsOutlined fontSize="small" />
-                </ListItemIcon>
-                精算を記録
-              </MenuItem>
-            </Menu>
           </div>
         )}
       </Stack>
       {view.records.length ? (
-        <Stack divider={<Divider />} className="panel-list">
+        <Box component="ul" className="record-list panel-list">
           {view.records.map((record) => {
             const input = record.input;
             const party =
@@ -122,45 +77,54 @@ export function RecordsPanel({
                   ? memberName(view.members, input.recipient_id)
                   : `${memberName(view.members, input.from_id)} → ${memberName(view.members, input.to_id)}`;
             return (
-              <ButtonBase
-                key={record.id}
-                className="record-row"
-                onClick={() => onOpen(record)}
-              >
-                <Box className={`section-icon record-icon ${input.kind}`}>
-                  {recordIcons[input.kind]}
-                </Box>
-                <Box className="record-label">
-                  <Typography
-                    variant="subtitle2"
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
-                    {recordTitle(record)}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
-                    {party} ・ {dateTime(record.created_at)}
-                  </Typography>
-                </Box>
-                <Typography
-                  variant="subtitle2"
-                  className="money"
-                  sx={{ overflowWrap: 'anywhere' }}
+              <li key={record.id}>
+                <ButtonBase
+                  className="record-row"
+                  onClick={() => onOpen(record)}
                 >
-                  {yen(input.amount)}
-                </Typography>
-                <ChevronRightRounded
-                  color="action"
-                  fontSize="small"
-                  className="row-chevron"
-                />
-              </ButtonBase>
+                  <Box
+                    component="span"
+                    className={`section-icon record-icon ${input.kind}`}
+                    aria-hidden="true"
+                  >
+                    {recordIcons[input.kind]}
+                  </Box>
+                  <Box component="span" className="record-label">
+                    <Typography
+                      component="span"
+                      variant="subtitle2"
+                      sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                    >
+                      {recordTitle(record)}
+                    </Typography>
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ overflowWrap: 'anywhere' }}
+                    >
+                      {input.kind === 'expense' ? '支出 ・ ' : ''}
+                      {party} ・ {dateTime(record.created_at)}
+                    </Typography>
+                  </Box>
+                  <Typography
+                    component="span"
+                    variant="subtitle2"
+                    className="money"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    {yen(input.amount)}
+                  </Typography>
+                  <ChevronRightRounded
+                    color="action"
+                    fontSize="small"
+                    className="row-chevron"
+                  />
+                </ButtonBase>
+              </li>
             );
           })}
-        </Stack>
+        </Box>
       ) : (
         <Box className="empty-state panel-empty">
           <Box className="section-icon">
@@ -171,7 +135,7 @@ export function RecordsPanel({
           </Typography>
           {!archived && (
             <Typography color="text.secondary" variant="body2">
-              「支出を追加」から、誰が何にいくら立て替えたかを記録できます。
+              立て替えた支出を追加して始めましょう。
             </Typography>
           )}
         </Box>

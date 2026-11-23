@@ -3,8 +3,8 @@ use crate::{
     error::{ApiError, ErrorBody},
 };
 use axum::{
-    Json,
-    extract::{State, rejection::JsonRejection},
+    Extension, Json,
+    extract::{ConnectInfo, Path, State, rejection::JsonRejection},
     http::StatusCode,
 };
 use serde::{Deserialize, Serialize};
@@ -14,10 +14,10 @@ use super::{
     decode_json,
     storage::{Room, RoomSummary, edit_room},
 };
-use crate::auth::{self, PasswordInput, RoomAccess, SessionExpiry};
+use crate::auth::{self, PasswordInput, PasswordLimits, RoomAccess, SessionExpiry};
 use crate::ledger::{self, MAX_MEMBERS};
-use axum::extract::Path;
 use chrono::{DateTime, Utc};
+use std::net::SocketAddr;
 use uuid::Uuid;
 
 #[derive(Deserialize, ToSchema)]
@@ -38,9 +38,11 @@ pub struct RoomSession {
 }
 
 #[utoipa::path(post, path = "/rooms", tag = "rooms", request_body = CreateRoom,
-    responses((status = 201, body = RoomSession), (status = 400, body = ErrorBody), (status = 409, body = ErrorBody)))]
-pub async fn create(
+    responses((status = 201, body = RoomSession), (status = 400, body = ErrorBody), (status = 409, body = ErrorBody),
+        (status = 429, body = ErrorBody, headers(("Retry-After" = u64)))))]
+pub(crate) async fn create(
     State(state): State<AppState>,
+    Extension(limits): Extension<PasswordLimits>,
     body: Result<Json<CreateRoom>, JsonRejection>,
 ) -> Result<(StatusCode, Json<RoomSession>), ApiError> {
     let input = decode_json(body)?;
@@ -69,7 +71,7 @@ pub async fn create(
     for name in input.members {
         room.add_member(name)?;
     }
-    let hash = auth::hash_password(input.password).await?;
+    let hash = auth::hash_password(&limits, input.password).await?;
     let mut tx = state.db.begin_write().await?;
     loop {
         room.summary.id = custom_id
@@ -107,20 +109,24 @@ pub async fn create(
 
 #[utoipa::path(post, path = "/rooms/{room_id}/join", tag = "rooms",
     params(("room_id" = String, Path)), request_body = PasswordInput,
-    responses((status = 200, body = RoomSession), (status = 401, body = ErrorBody)))]
-pub async fn join(
+    responses((status = 200, body = RoomSession), (status = 401, body = ErrorBody),
+        (status = 429, body = ErrorBody, headers(("Retry-After" = u64)))))]
+pub(crate) async fn join(
     State(state): State<AppState>,
+    Extension(limits): Extension<PasswordLimits>,
+    source: Option<Extension<ConnectInfo<SocketAddr>>>,
     Path(room_id): Path<String>,
     body: Result<Json<PasswordInput>, JsonRejection>,
 ) -> Result<Json<RoomSession>, ApiError> {
     let id = auth::normalize_room_id(&room_id)?;
     let input = decode_json(body)?;
+    limits.check_join(&id, source.map(|Extension(ConnectInfo(peer))| peer.ip()))?;
     let password_hash: Option<String> =
         sqlx::query_scalar("SELECT password_hash FROM rooms WHERE id = ?")
             .bind(&id)
             .fetch_optional(state.db.pool())
             .await?;
-    auth::verify_password(input.password, password_hash.clone()).await?;
+    auth::verify_password(&limits, input.password, password_hash.clone()).await?;
     let (mut tx, room) = edit_room(&state, &id).await?;
     let current_hash: String = sqlx::query_scalar("SELECT password_hash FROM rooms WHERE id = ?")
         .bind(&id)

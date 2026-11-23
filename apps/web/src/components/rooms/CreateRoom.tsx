@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { api, errorMessage, type Session } from '@/api';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -87,17 +88,94 @@ export function CreateRoom({ onClose, onEnter }: Props) {
               required
               onChange={(event) => setName(event.target.value)}
             />
-            <Stack spacing={0.25}>
-              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <TextField
+              label="パスワード"
+              type="password"
+              value={password}
+              required
+              autoComplete="new-password"
+              helperText={codeHelp}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <Box component="fieldset" className="form-section">
+              <Typography component="legend" variant="subtitle1">
+                メンバー
+              </Typography>
+              <Stack spacing={1.25}>
+                {members.map((member, index) => (
+                  <Stack
+                    key={member.key}
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'center' }}
+                  >
+                    <TextField
+                      label={`メンバー ${index + 1}`}
+                      value={member.value}
+                      fullWidth
+                      size="small"
+                      onChange={(event) =>
+                        setMembers((values) =>
+                          values.map((value) =>
+                            value.key === member.key
+                              ? { ...value, value: event.target.value }
+                              : value,
+                          ),
+                        )
+                      }
+                    />
+                    <IconButton
+                      type="button"
+                      disabled={members.length === 1}
+                      aria-label={`メンバー ${index + 1} の欄を削除`}
+                      onClick={() =>
+                        setMembers((values) =>
+                          values.filter((value) => value.key !== member.key),
+                        )
+                      }
+                    >
+                      <CloseRounded fontSize="small" />
+                    </IconButton>
+                  </Stack>
+                ))}
+                <Button
+                  type="button"
+                  startIcon={<AddRounded />}
+                  disabled={members.length >= 100}
+                  sx={{ alignSelf: 'flex-start' }}
+                  onClick={() => {
+                    setMembers((values) => [
+                      ...values,
+                      { key: nextKey, value: '' },
+                    ]);
+                    setNextKey((key) => key + 1);
+                  }}
+                >
+                  メンバーを追加
+                </Button>
+              </Stack>
+            </Box>
+            <details className="form-disclosure">
+              <Typography component="summary" variant="body2">
+                部屋IDを変更
+              </Typography>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{ alignItems: 'center', mt: 0.5 }}
+              >
                 <TextField
                   label="部屋ID"
                   value={id}
-                  required
                   fullWidth
                   onChange={(event) => setId(event.target.value)}
                   autoComplete="off"
                   slotProps={{
-                    htmlInput: { autoCapitalize: 'none', spellCheck: false },
+                    htmlInput: {
+                      autoCapitalize: 'none',
+                      spellCheck: false,
+                      'aria-describedby': 'create-room-id-hint',
+                    },
                   }}
                 />
                 <IconButton
@@ -108,80 +186,17 @@ export function CreateRoom({ onClose, onEnter }: Props) {
                   <RefreshRounded />
                 </IconButton>
               </Stack>
-              <FormHelperText>{codeHelp}。自由に変更できます。</FormHelperText>
-            </Stack>
-            <TextField
-              label="パスワード"
-              type="password"
-              value={password}
-              required
-              autoComplete="new-password"
-              helperText={codeHelp}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <Stack spacing={1.25}>
-              <Typography component="h3" variant="subtitle2">
-                メンバー
-              </Typography>
-              {members.map((member, index) => (
-                <Stack
-                  key={member.key}
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: 'center' }}
-                >
-                  <TextField
-                    label={`メンバー ${index + 1}`}
-                    value={member.value}
-                    fullWidth
-                    size="small"
-                    onChange={(event) =>
-                      setMembers((values) =>
-                        values.map((value) =>
-                          value.key === member.key
-                            ? { ...value, value: event.target.value }
-                            : value,
-                        ),
-                      )
-                    }
-                  />
-                  <IconButton
-                    type="button"
-                    disabled={members.length === 1}
-                    aria-label={`メンバー ${index + 1} の欄を削除`}
-                    onClick={() =>
-                      setMembers((values) =>
-                        values.filter((value) => value.key !== member.key),
-                      )
-                    }
-                  >
-                    <CloseRounded fontSize="small" />
-                  </IconButton>
-                </Stack>
-              ))}
-              <Button
-                type="button"
-                startIcon={<AddRounded />}
-                disabled={members.length >= 100}
-                sx={{ alignSelf: 'flex-start' }}
-                onClick={() => {
-                  setMembers((values) => [
-                    ...values,
-                    { key: nextKey, value: '' },
-                  ]);
-                  setNextKey((key) => key + 1);
-                }}
-              >
-                メンバーの入力欄を追加
-              </Button>
-            </Stack>
+              <FormHelperText id="create-room-id-hint">
+                {codeHelp}
+              </FormHelperText>
+            </details>
           </Stack>
         </DialogContent>
         <DialogActions>
           <Button type="button" onClick={onClose} disabled={create.isPending}>
             キャンセル
           </Button>
-          <Button type="submit" variant="contained" disabled={create.isPending}>
+          <Button type="submit" variant="contained" loading={create.isPending}>
             {create.isPending ? '作成中…' : '部屋を作成'}
           </Button>
         </DialogActions>

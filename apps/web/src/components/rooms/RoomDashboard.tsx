@@ -45,6 +45,13 @@ export default function RoomDashboard({
 }) {
   const [screen, setScreen] = useState<Screen>('records');
   const archivedAt = view.room.archived_at;
+  function openArchive() {
+    setDialog({
+      type: 'archive',
+      archived: !archivedAt,
+      confirmUnsettled: !archivedAt && view.ledger.status === 'pending',
+    });
+  }
   const panels = {
     records: (
       <div className="room-columns">
@@ -55,7 +62,10 @@ export default function RoomDashboard({
             setDialog({ type: 'record', target: { type: 'new', kind } })
           }
         />
-        <Balances view={view} />
+        <div className="room-sidebar">
+          <RoomStats view={view} />
+          <Balances view={view} />
+        </div>
       </div>
     ),
     settlement: (
@@ -77,7 +87,7 @@ export default function RoomDashboard({
         view={view}
         editSettings={() => setDialog({ type: 'settings' })}
         editMember={(member) => setDialog({ type: 'member', member })}
-        archive={() => setDialog({ type: 'archive' })}
+        archive={openArchive}
       />
     ),
   };
@@ -86,7 +96,7 @@ export default function RoomDashboard({
     <Stack spacing={{ xs: 2, sm: 3 }}>
       <Box>
         <BackLink />
-        <div className="room-heading">
+        <div className="page-heading room-heading">
           <div>
             <Stack
               direction="row"
@@ -95,13 +105,25 @@ export default function RoomDashboard({
               <Typography component="h1" variant="h3">
                 {view.room.name}
               </Typography>
-              {archivedAt && (
+              {archivedAt ? (
                 <Chip
                   size="small"
                   icon={<ArchiveOutlined />}
                   label="アーカイブ済み"
                 />
-              )}
+              ) : view.ledger.status === 'complete' ? (
+                <Chip
+                  size="small"
+                  className="status-chip status-complete"
+                  label="精算完了"
+                />
+              ) : view.ledger.status === 'pending' ? (
+                <Chip
+                  size="small"
+                  className="status-chip status-pending"
+                  label="未精算"
+                />
+              ) : null}
             </Stack>
             <Typography
               color="text.secondary"
@@ -116,7 +138,7 @@ export default function RoomDashboard({
             startIcon={<LinkRounded />}
             onClick={() => setDialog({ type: 'share' })}
           >
-            共有リンク
+            招待リンク
           </Button>
         </div>
       </Box>
@@ -126,10 +148,7 @@ export default function RoomDashboard({
           severity="info"
           className="archive-notice"
           action={
-            <Button
-              color="inherit"
-              onClick={() => setDialog({ type: 'archive' })}
-            >
+            <Button color="inherit" onClick={openArchive}>
               アーカイブ解除
             </Button>
           }
@@ -148,13 +167,11 @@ export default function RoomDashboard({
         <Alert severity="warning">{errorMessage(refreshError)}</Alert>
       )}
 
-      <RoomStats view={view} />
       <Tabs
         className="room-tabs"
         value={screen}
         onChange={(_event, value: Screen) => setScreen(value)}
         aria-label="部屋のメニュー"
-        variant="fullWidth"
       >
         {screens.map(({ key, label, icon }) => (
           <Tab
