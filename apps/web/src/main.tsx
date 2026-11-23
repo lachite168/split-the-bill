@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,6 +19,12 @@ const client = new QueryClient({
 function Root() {
   const mode = usePreferences((s) => s.mode);
   const theme = useMemo(() => makeTheme(mode), [mode]);
+
+  useEffect(() => {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme.palette.background.default);
+  }, [theme.palette.background.default]);
 
   return (
     <ThemeProvider theme={theme}>

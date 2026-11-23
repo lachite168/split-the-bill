@@ -12,9 +12,9 @@ import {
 } from '@mui/material';
 import {
   ArchiveOutlined,
-  ArrowForwardRounded,
+  ChevronRightRounded,
+  FolderOpenOutlined,
   MeetingRoomOutlined,
-  ReceiptLongOutlined,
 } from '@mui/icons-material';
 import { ApiError, roomApi } from '@/api';
 import { dateTime } from '@/lib/format';
@@ -29,6 +29,7 @@ export default function RoomHistory() {
   const visible = entries.filter(
     (entry) => showArchived || !entry.room.archived_at,
   );
+  const hasArchived = entries.some(({ room }) => room.archived_at);
   const summaries = useQueries({
     queries: entries.flatMap(({ room, session }) => {
       if (!session) return [];
@@ -59,92 +60,88 @@ export default function RoomHistory() {
     }
   }, [summaries]);
   return (
-    <Box component="section" aria-labelledby="room-history-title">
-      <Stack
-        direction="row"
-        sx={{
-          gap: 1.5,
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          mb: 2.25,
-        }}
-      >
+    <Card
+      component="section"
+      className="history-panel"
+      aria-labelledby="room-history-title"
+    >
+      <div className="history-header">
         <Typography component="h2" variant="h5" id="room-history-title">
           開いた部屋
         </Typography>
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={showArchived}
-              onChange={(event) => setShowArchived(event.target.checked)}
-            />
-          }
-          label="アーカイブも表示"
-          sx={{ mr: 0 }}
-        />
-      </Stack>
+        {hasArchived && (
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={showArchived}
+                onChange={(event) => setShowArchived(event.target.checked)}
+              />
+            }
+            label="アーカイブも表示"
+            sx={{ mr: 0 }}
+          />
+        )}
+      </div>
       {visible.length > 0 ? (
-        <Card>
-          <Box component="ul" className="history-list">
-            {visible.map(({ room, lastOpened }) => (
-              <li key={room.id}>
-                <RouterLink to={`/rooms/${room.id}`} className="history-row">
-                  <Box className="section-icon">
-                    {room.archived_at ? (
-                      <ArchiveOutlined />
-                    ) : (
-                      <ReceiptLongOutlined />
-                    )}
-                  </Box>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Stack
-                      direction="row"
-                      sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}
-                    >
-                      <Typography
-                        component="h3"
-                        variant="subtitle1"
-                        sx={{ overflowWrap: 'anywhere' }}
-                      >
-                        {room.name}
-                      </Typography>
-                      {room.archived_at && (
-                        <Chip size="small" label="アーカイブ済み" />
-                      )}
-                    </Stack>
+        <Box component="ul" className="history-list">
+          {visible.map(({ room, lastOpened, session }) => (
+            <li key={room.id}>
+              <RouterLink to={`/rooms/${room.id}`} className="history-row">
+                <Box className="section-icon" aria-hidden="true">
+                  {room.archived_at ? (
+                    <ArchiveOutlined />
+                  ) : (
+                    <MeetingRoomOutlined />
+                  )}
+                </Box>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Stack
+                    direction="row"
+                    sx={{ gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}
+                  >
                     <Typography
-                      variant="body2"
-                      color="text.secondary"
+                      component="h3"
+                      variant="subtitle1"
                       sx={{ overflowWrap: 'anywhere' }}
                     >
-                      {room.id} ・ {dateTime(lastOpened)}
+                      {room.name}
                     </Typography>
-                  </Box>
-                  <ArrowForwardRounded fontSize="small" color="action" />
-                </RouterLink>
-              </li>
-            ))}
-          </Box>
-        </Card>
+                    {room.archived_at && (
+                      <Chip size="small" label="アーカイブ済み" />
+                    )}
+                    {!session && <Chip size="small" label="再入室が必要" />}
+                  </Stack>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    {room.id} ・ {dateTime(lastOpened)}
+                  </Typography>
+                </Box>
+                <ChevronRightRounded fontSize="small" color="action" />
+              </RouterLink>
+            </li>
+          ))}
+        </Box>
       ) : (
-        <Card className="empty-state">
-          <Box className="section-icon">
-            <MeetingRoomOutlined />
+        <div className="empty-state history-empty">
+          <Box className="section-icon" aria-hidden="true">
+            <FolderOpenOutlined />
           </Box>
           <Typography component="h3" variant="h6">
             {entries.length
-              ? '表示できる部屋がありません'
+              ? '表示中の部屋はありません'
               : 'まだ開いた部屋がありません'}
           </Typography>
           <Typography color="text.secondary" variant="body2">
             {entries.length
-              ? 'アーカイブも表示すると、保管した部屋を確認できます。'
+              ? '「アーカイブも表示」をオンにすると、保管した部屋を開けます。'
               : '作成した部屋や入室した部屋が、ここに表示されます。'}
           </Typography>
-        </Card>
+        </div>
       )}
-    </Box>
+    </Card>
   );
 }

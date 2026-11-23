@@ -10,10 +10,12 @@ export type * from './api/types.ts';
 
 export class ApiError extends Error {
   readonly status: number;
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -46,7 +48,11 @@ async function request<T>(
       typeof error?.message === 'string'
         ? error.message
         : 'サーバーとの通信に失敗しました';
-    throw new ApiError(response.status, message);
+    throw new ApiError(
+      response.status,
+      message,
+      typeof error?.code === 'string' ? error.code : undefined,
+    );
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }

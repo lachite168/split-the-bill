@@ -1,47 +1,49 @@
 import { createTheme } from '@mui/material/styles';
 import themeColors from './theme-colors.json' with { type: 'json' };
 
-const { accent, onAccent } = themeColors;
+const { accent, onAccent, success } = themeColors;
 
 export function makeTheme(mode: 'light' | 'dark') {
-  const light = mode === 'light';
   const colors = themeColors[mode];
-  const { primary, text, muted, surface, line, outline, control } = {
-    primary: accent,
-    outline: colors.line,
-    ...colors,
-  };
+  const { text, muted, surface, neutral, line, control, segment, action } =
+    colors;
+  const fill = themeColors.light.action;
+  const fillHover = themeColors.light.actionHover;
 
   return createTheme({
     palette: {
       mode,
-      primary: { main: primary },
+      primary: { main: action },
+      success: { main: success },
+      warning: { main: colors.warning },
+      error: { main: colors.dangerText },
       text: { primary: text, secondary: muted },
       background: { default: colors.background, paper: surface },
       divider: line,
-      ...(light ? {} : { action: { active: muted } }),
+      action: { active: muted },
     },
     typography: {
       fontFamily: 'system-ui, "Noto Sans JP", "Yu Gothic UI", sans-serif',
-      h2: { fontWeight: 800, lineHeight: 1.25 },
       h3: {
-        fontWeight: 780,
-        lineHeight: 1.24,
-        fontSize: 'clamp(1.75rem, 4vw, 2.65rem)',
+        fontSize: 'clamp(1.875rem, 4.5vw, 2.55rem)',
+        fontWeight: 730,
+        lineHeight: 1.2,
+        letterSpacing: '-0.035em',
       },
-      h5: { fontWeight: 750, letterSpacing: '-0.025em' },
-      h6: { fontWeight: 700, lineHeight: 1.35 },
-      subtitle1: { fontWeight: 700, lineHeight: 1.5 },
-      subtitle2: { fontWeight: 680 },
-      button: { textTransform: 'none', fontWeight: 700, letterSpacing: 0 },
+      h5: { fontSize: '1.25rem', fontWeight: 720, lineHeight: 1.35 },
+      h6: { fontSize: '1.075rem', fontWeight: 700, lineHeight: 1.45 },
+      subtitle1: { fontWeight: 670, lineHeight: 1.45 },
+      subtitle2: { fontWeight: 650, fontSize: '0.875rem' },
+      body2: { lineHeight: 1.6 },
+      button: { textTransform: 'none', fontWeight: 660, letterSpacing: 0 },
     },
-    shape: { borderRadius: 10 },
+    shape: { borderRadius: 12 },
     components: {
       MuiButtonBase: {
         styleOverrides: {
           root: {
             '&.Mui-focusVisible': {
-              outline: '2px solid var(--walican-fg)',
+              outline: '2px solid var(--walican-focus)',
               outlineOffset: 3,
             },
           },
@@ -52,21 +54,27 @@ export function makeTheme(mode: 'light' | 'dark') {
         styleOverrides: {
           root: {
             minHeight: 44,
+            paddingInline: 16,
             lineHeight: 1.4,
             variants: [
               {
                 props: { variant: 'contained', color: 'primary' },
                 style: {
-                  '--variant-containedBg': accent,
+                  '--variant-containedBg': fill,
                   '--variant-containedColor': onAccent,
-                  '&:hover': {
-                    '--variant-containedBg': 'var(--walican-accent-hover)',
-                  },
+                  '&:hover': { '--variant-containedBg': fillHover },
                 },
               },
               {
                 props: { variant: 'outlined', color: 'primary' },
-                style: { '--variant-outlinedBorder': control },
+                style: {
+                  '--variant-outlinedBorder': line,
+                  '--variant-outlinedColor': text,
+                  '&:hover': {
+                    '--variant-outlinedBg': neutral,
+                    '--variant-outlinedBorder': control,
+                  },
+                },
               },
             ],
           },
@@ -77,32 +85,69 @@ export function makeTheme(mode: 'light' | 'dark') {
       },
       MuiCard: {
         defaultProps: { variant: 'outlined' },
-        styleOverrides: { root: { borderRadius: 16, borderColor: outline } },
+        styleOverrides: {
+          root: {
+            borderRadius: 20,
+            borderColor: line,
+            backgroundImage: 'none',
+          },
+        },
+      },
+      MuiChip: {
+        styleOverrides: { root: { borderRadius: 100, fontWeight: 650 } },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: {
+            '&.MuiAlert-standardError': {
+              color: colors.dangerText,
+              backgroundColor: `color-mix(in oklab, ${colors.danger} 12%, ${surface})`,
+            },
+            '&.MuiAlert-standardWarning': {
+              color: 'var(--walican-warning-fg)',
+              backgroundColor: 'var(--walican-warning-soft)',
+            },
+            '&.MuiAlert-standardSuccess': {
+              color: 'var(--walican-success-fg)',
+              backgroundColor: 'var(--walican-success-soft)',
+            },
+          },
+        },
+      },
+      MuiTextField: {
+        defaultProps: { size: 'small' },
       },
       MuiOutlinedInput: {
         styleOverrides: {
+          root: {
+            backgroundColor: surface,
+            '&:not(.MuiInputBase-multiline)': { minHeight: 44 },
+            '&:hover:not(.Mui-disabled) .MuiOutlinedInput-notchedOutline': {
+              borderColor: text,
+            },
+          },
           notchedOutline: { borderColor: control },
         },
       },
-      ...(light
-        ? {}
-        : {
-            MuiToggleButton: {
-              styleOverrides: {
-                root: {
-                  '&.Mui-selected:not(.Mui-disabled)': {
-                    color: primary,
-                    borderColor: control,
-                    '&, &:hover': { backgroundColor: 'var(--walican-tint)' },
-                  },
-                },
-              },
+      MuiToggleButton: {
+        styleOverrides: {
+          root: {
+            minHeight: 44,
+            fontWeight: 650,
+            textTransform: 'none',
+            '&.Mui-selected:not(.Mui-disabled)': {
+              color: action,
+              borderColor: action,
+              '&, &:hover': { backgroundColor: 'var(--walican-tint)' },
             },
-          }),
+          },
+        },
+      },
       MuiDialog: {
         styleOverrides: {
           paper: {
-            borderRadius: 18,
+            borderRadius: 24,
+            backgroundImage: 'none',
             '& > form': {
               display: 'flex',
               flexDirection: 'column',
@@ -117,7 +162,7 @@ export function makeTheme(mode: 'light' | 'dark') {
         },
       },
       MuiDialogTitle: {
-        styleOverrides: { root: { fontWeight: 750 } },
+        styleOverrides: { root: { paddingTop: 20, fontWeight: 720 } },
       },
       MuiDialogContent: {
         styleOverrides: {
@@ -144,19 +189,20 @@ export function makeTheme(mode: 'light' | 'dark') {
           html: {
             colorScheme: mode,
             '--walican-accent': accent,
-            '--walican-accent-hover': colors.accentHover,
-            '--walican-line': line,
-            '--walican-outline': outline,
-            '--walican-control': control,
-            '--walican-surface': surface,
+            '--walican-focus': action,
+            '--walican-fg': text,
             '--walican-muted': muted,
-            '--walican-fg': primary,
-            '--walican-tint': colors.tint,
-            '--walican-hover': colors.hover,
-            '--walican-amber-bg': colors.amberBackground,
-            '--walican-amber-fg': colors.amberText,
-            '--walican-teal-bg': colors.tealBackground,
-            '--walican-teal-fg': colors.tealText,
+            '--walican-line': line,
+            '--walican-surface': surface,
+            '--walican-neutral': neutral,
+            '--walican-segment': segment,
+            '--walican-tint': `color-mix(in oklab, ${accent} 12%, ${surface})`,
+            '--walican-hover': `color-mix(in oklab, ${surface} 95%, ${text})`,
+            '--walican-success-soft': `color-mix(in oklab, ${success} 14%, ${surface})`,
+            '--walican-warning-soft': `color-mix(in oklab, ${colors.warning} 15%, ${surface})`,
+            '--walican-warning-fg':
+              mode === 'light' ? '#855600' : colors.warning,
+            '--walican-success-fg': mode === 'light' ? '#087137' : success,
           },
         },
       },

@@ -9,9 +9,11 @@ import type {
   Transfer,
 } from '@/api';
 import { integerInput, textWithin, yen } from '@/lib/format';
+import type { PendingRecord } from '@/lib/recordOperations';
 
 export type EditorTarget =
   | { type: 'new'; kind: RecordInput['kind']; transfer?: Transfer }
+  | { type: 'retry'; operation: PendingRecord }
   | { type: 'edit'; record: MoneyRecord };
 
 export type RecordDraft = ReturnType<typeof useRecordDraft>;
@@ -21,10 +23,13 @@ export function useRecordDraft(
   members: Member[],
   records: MoneyRecord[],
 ) {
-  const current = target.type === 'edit' ? target.record.input : null;
+  const initial =
+    target.type === 'new'
+      ? target
+      : (target.type === 'edit' ? target.record : target.operation).input;
+  const current = 'type' in initial ? null : initial;
   const transfer = target.type === 'new' ? target.transfer : undefined;
-  const initialKind =
-    target.type === 'edit' ? target.record.input.kind : target.kind;
+  const initialKind = initial.kind;
   const [options] = useState({ members, records });
   const [kind, setKind] = useState(initialKind);
   const [title, setTitle] = useState(
@@ -98,7 +103,7 @@ export function useRecordDraft(
       throw new Error('メモは256文字以内で入力してください');
     if (kind === 'settlement') {
       if (!recipient) throw new Error('受け取った人を選んでください');
-      if (!textWithin(methodDetail, 256))
+      if (method === 'other' && !textWithin(methodDetail, 256))
         throw new Error('支払い方法の詳細は256文字以内で入力してください');
       return {
         kind,

@@ -9,6 +9,8 @@ import {
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { ApiError, errorMessage, roomApi } from '@/api';
+import { recordLabels, yen } from '@/lib/format';
+import { pendingRecords, watchPendingRecords } from '@/lib/recordOperations';
 import { useRooms } from '@/store';
 import BackLink from './RoomBackLink';
 import RoomDashboard from './RoomDashboard';
@@ -26,6 +28,20 @@ export default function AuthorizedRoom({
   const queryKey = ['room', id, token];
   const { enqueueSnackbar } = useSnackbar();
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [pending, setPending] = useState(() => pendingRecords(id));
+  useEffect(
+    () => watchPendingRecords(id, () => setPending(pendingRecords(id))),
+    [id],
+  );
+
+  function openDialog(next: DialogState) {
+    const operation = pending[0];
+    setDialog(
+      operation && next.type === 'record' && next.target.type === 'new'
+        ? { type: 'record', target: { type: 'retry', operation } }
+        : next,
+    );
+  }
 
   const opening = useQuery({
     queryKey: ['open-room', id, token],
@@ -104,9 +120,32 @@ export default function AuthorizedRoom({
   }
   return (
     <>
+      {pending.map((operation) => (
+        <Alert
+          key={operation.key}
+          severity="warning"
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              onClick={() =>
+                openDialog({
+                  type: 'record',
+                  target: { type: 'retry', operation },
+                })
+              }
+            >
+              保存結果を確認
+            </Button>
+          }
+        >
+          {recordLabels[operation.input.kind]}（{yen(operation.input.amount)}
+          ）の保存結果が未確認です。
+        </Alert>
+      ))}
       <RoomDashboard
         view={view}
-        setDialog={setDialog}
+        setDialog={openDialog}
         refreshError={room.error}
       />
       <RoomDialogs
