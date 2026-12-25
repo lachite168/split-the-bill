@@ -4,16 +4,22 @@
 
 Frontend: Vite + TypeScript + React + Material UI
 Backend: Rust + Axum
-DB: MariaDB
+DB: MariaDB（local では SQLite）
 
 ## 開発
 
 Unix 環境を前提にしています。
 
 必要なツールのインストール（必要に応じて mise をインストールしてください）
+これで、 `npm` と `Cargo` が入るはず。（Rust を使うのに C/C++ コンパイラと CMake が別途必要です）
 
 ```bash
 mise run init
+```
+
+アプリの起動
+
+```bash
 mise run dev
 ```
 
@@ -27,8 +33,6 @@ Node.js と Rust が入っている場合は、`npm ci` と `npm run dev` 動く
 DB は `app.db` が使われ、起動時にマイグレーションされます。
 
 [開発用のドキュメント](docs/DEVELOPMENT.md)
-
- 
 
 ## NeoShowcase へのデプロイ
 
