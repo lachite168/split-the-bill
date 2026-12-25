@@ -1,12 +1,16 @@
 # walican
 
-旅行や食事の立替を共有する割り勘アプリです。部屋を作ってメンバーを登録し、招待リンクとパスワードで参加します。支出・返金・実際の送金を記録すると、各メンバーの残高と精算案を確認できます。
+割り勘アプリ
 
-React / TypeScript / Material UI の Web アプリと Rust / Axum の API で構成しています。データベースはローカルでは SQLite、NeoShowcase では MariaDB を使用します。
+Frontend: Vite + TypeScript + React + Material UI
+Backend: Rust + Axum
+DB: MariaDB
 
-## WSL2 / Ubuntu で起動
+## 開発
 
-mise と Rust のビルドに必要なツール（C コンパイラ、CMake など）を用意し、リポジトリのルートで実行します。Node.js のバージョンは `.node-version`、Rust は `mise.toml` で管理しています。
+Unix 環境を前提にしています。
+
+必要なツールのインストール（必要に応じて mise をインストールしてください）
 
 ```bash
 mise run init
@@ -18,11 +22,17 @@ mise run dev
 - [OpenAPI JSON](http://localhost:5173/api/openapi.json)
 - [API ヘルスチェック](http://localhost:5173/api/health)
 
-Node.js と Rust をセットアップ済みの場合は、`npm ci` と `npm run dev` でも起動できます。環境変数を変更するときは `.env.example` を `.env` にコピーしてください。既定の DB はルートの `app.db` です。起動時にマイグレーションを適用します。環境変数、個別起動、トラブルシューティングは [開発ガイド](docs/DEVELOPMENT.md) を参照してください。
+Node.js と Rust が入っている場合は、`npm ci` と `npm run dev` 動くはず。
+環境変数は、 `cp .env.example .env` をして、 `.env` を編集してください。
+DB は `app.db` が使われ、起動時にマイグレーションされます。
+
+[開発用のドキュメント](docs/DEVELOPMENT.md)
+
+ 
 
 ## NeoShowcase へのデプロイ
 
-Frontend と Backend を別々のアプリとして登録し、Backend に NeoShowcase の MariaDB を割り当てます。画面の各項目に入力する値は [NeoShowcase の設定手順](docs/NEOSHOWCASE.md) を参照してください。
+Frontend と Backend を別々のアプリとして登録し、Backend では NeoShowcase の MariaDB を設定してください。画面の各項目に入力する値は [NeoShowcase の設定手順](docs/NEOSHOWCASE.md) を参照。
 
 ## 基本操作
 
@@ -34,7 +44,7 @@ Frontend と Backend を別々のアプリとして登録し、Backend に NeoSh
 
 ## API
 
-公式画面と外部クライアントは同じ API を使います。OpenAPI 定義は Rust の型とルートから生成します。リクエストとレスポンスの形式は Swagger UI または OpenAPI JSON で確認できます。
+OpenAPI 定義は Rust の型とルートから生成。リクエストとレスポンスの形式は Swagger UI または OpenAPI JSON で確認できます。
 
 開発時は Vite、Compose では nginx が `/api/` を受け付け、接頭辞を取り除いて Axum に転送します。たとえば Web の `/api/health` は、ポート3000の Axum の `/health` につながります。
 
@@ -52,7 +62,7 @@ Frontend と Backend を別々のアプリとして登録し、Backend に NeoSh
 | 金銭記録を追加                 | `POST /api/rooms/{room_id}/records`                     |
 | 金銭記録を編集・削除           | `PUT / DELETE /api/rooms/{room_id}/records/{entity_id}` |
 
-具体的なリクエスト例、エラーコード、再送時の挙動は [API 利用ガイド](docs/API.md) を参照してください。
+詳細は [API 利用ガイド](docs/API.md) を参照。
 
 作成・入室で受け取った `token` を `Authorization: Bearer <token>` で送信します。記録追加には操作ごとの UUID を `Idempotency-Key` として指定します。Web 画面で保存結果が未確認のときは、部屋の「保存結果を確認」から再送できます。
 
